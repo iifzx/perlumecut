@@ -1,0 +1,6 @@
+{
+  "name": "libconcat_ohos.so",
+  "types": "./Index.d.ts",
+  "version": "0.1.0",
+  "description": "Concat ohos entry (Slint probe) NAPI types"
+}

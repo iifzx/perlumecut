@@ -1,0 +1,732 @@
+diff --git a/src/crates/concat/Cargo.toml b/src/crates/concat/Cargo.toml
+index 3bc7daa..13da4d1 100644
+--- a/src/crates/concat/Cargo.toml
++++ b/src/crates/concat/Cargo.toml
+@@ -43,7 +43,7 @@ path = "src/main.rs"
+ # android-activity backend, which owns the window and the renderer itself
+ # (see platform.rs). The renderer and wgpu features are the same on all
+ # three.
+-[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
++[target.'cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))'.dependencies]
+ # Where the desktop really is: Windows' known folder, which OneDrive may
+ # have moved, and the XDG user dirs, which name it in the desktop's own
+ # language. New projects default to a folder on it.
+@@ -78,7 +78,7 @@ opener = { version = "0.8", features = ["reveal"] }
+ # itself on the display winit opened. The same two crates winit draws
+ # with, libwayland loaded at run time as winit loads it; libc for the
+ # pipe the drop is read through and the poll that waits on it.
+-[target.'cfg(target_os = "linux")'.dependencies]
++[target.'cfg(all(target_os = "linux", not(target_env = "ohos")))'.dependencies]
+ wayland-client = "0.31"
+ wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
+ libc = "0.2"
+@@ -131,6 +131,16 @@ slint = { version = "1.18", default-features = false, features = [
+     "unstable-fontique-011",
+ ] }
+ 
++[target.'cfg(target_env = "ohos")'.dependencies]
++slint = { version = "=1.18.1", default-features = false, features = [
++  "std",
++  "renderer-software",
++  "compat-1-2",
++  "unstable-fontique-011",
++  "unstable-wgpu-30",
++] }
++i-slint-core = { version = "=1.18.1", features = ["image-decoders", "svg"] }
++
+ [dependencies]
+ # The log facade. The window writes `log::warn!`; where that ends up is
+ # concat-host's logs.rs, opened by whichever entry point started this run.
+diff --git a/src/crates/concat/build.rs b/src/crates/concat/build.rs
+index 9b50aa4..9232bfb 100644
+--- a/src/crates/concat/build.rs
++++ b/src/crates/concat/build.rs
+@@ -5,19 +5,17 @@
+ //! the build for Settings > About.
+ 
+ fn main() {
++    println!("cargo:rustc-check-cfg=cfg(concat_ohos)");
++    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("ohos") {
++        println!("cargo:rustc-cfg=concat_ohos");
++    }
++
+     // Fonts and images are compiled into the binary rather than read off disk
+     // at run time.
+     //
+-    // `EmbedFiles` keeps each file exactly as it is — a PNG stays compressed,
+-    // a TTF stays a TTF — and hands it to the renderer from memory instead of
+-    // opening it. What that buys is a startup that touches no files and a
+-    // binary that is the whole application: five font faces, a logo and twenty
+-    // effect previews travel inside it, so there is no directory to ship
+-    // beside it and no path to get wrong.
+-    //
+-    // Not `EmbedForSoftwareRenderer`, which pre-decodes to raw pixels: that is
+-    // for MCUs with no filesystem, it is the only kind the software renderer
+-    // can read, and Skia cannot use it at all.
++    // Desktop builds use `EmbedFiles`: a PNG stays compressed and Skia reads
++    // it directly. OHOS uses the software renderer, which needs images decoded
++    // at build time, so that target selects `EmbedForSoftwareRenderer` below.
+     //
+     // On its own thread with a deep stack: the Slint compiler recurses over
+     // the tree, and the tree has outgrown the megabyte a main thread gets
+@@ -27,8 +25,12 @@ fn main() {
+         .name("slint".into())
+         .stack_size(512 << 20)
+         .spawn(|| {
+-            let config = slint_build::CompilerConfiguration::new()
+-                .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles);
++            let resources = if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("ohos") {
++                slint_build::EmbedResourcesKind::EmbedForSoftwareRenderer
++            } else {
++                slint_build::EmbedResourcesKind::EmbedFiles
++            };
++            let config = slint_build::CompilerConfiguration::new().embed_resources(resources);
+             slint_build::compile_with_config("ui/app.slint", config)
+         })
+         .expect("could not start the Slint compiler thread");
+diff --git a/src/crates/concat/src/lib.rs b/src/crates/concat/src/lib.rs
+index bae9165..7e80b12 100644
+--- a/src/crates/concat/src/lib.rs
++++ b/src/crates/concat/src/lib.rs
+@@ -46,6 +46,10 @@ mod ios;
+ mod keymap;
+ mod meters;
+ mod motion_tiles;
++#[cfg(not(concat_ohos))]
++mod platform;
++#[cfg(concat_ohos)]
++#[path = "platform_ohos.rs"]
+ mod platform;
+ /// How a phone keeps its screen on while a job runs; see
+ /// `concat_host::awake`.
+@@ -74,6 +78,7 @@ mod close_gate_tests;
+ mod panes;
+ mod prefs;
+ mod presets;
++#[cfg(not(concat_ohos))]
+ mod smoke_export;
+ mod source;
+ mod speed_ramp;
+@@ -81,11 +86,11 @@ mod start_watch;
+ mod studio;
+ mod sysinfo;
+ /// Native Wayland file drops, which winit does not report; see the module.
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(concat_ohos)))]
+ mod wayland_drop;
+ /// Elsewhere the listener is a name that starts nothing, so platform.rs
+ /// reads the same on every desktop.
+-#[cfg(not(any(target_os = "linux", target_os = "android")))]
++#[cfg(not(any(target_os = "linux", target_os = "android", concat_ohos)))]
+ mod wayland_drop {
+     /// Nothing to listen to: no desktop but Linux draws through Wayland.
+     pub struct Listener;
+@@ -210,6 +215,7 @@ pub fn run_with_project(project: Option<std::path::PathBuf>) -> Result<(), slint
+ /// the way a launch would, with the reason in the log and an `Err` here.
+ /// No project is opened, so the recents list is not touched; the
+ /// preferences are read, and a log file written, as on any launch.
++#[cfg(not(concat_ohos))]
+ pub fn smoke() -> Result<(), slint::PlatformError> {
+     start(None, Smoke::Start)
+ }
+@@ -220,6 +226,7 @@ pub fn smoke() -> Result<(), slint::PlatformError> {
+ /// exits 0 once the file is written and 1 with the reason in the log when
+ /// it is not. For CI, where a launch-only run never reaches an export: an
+ /// export that froze the window on every phone shipped twice (#747).
++#[cfg(not(concat_ohos))]
+ pub fn smoke_export(clip: std::path::PathBuf) -> Result<(), slint::PlatformError> {
+     start(None, Smoke::Export(clip))
+ }
+@@ -232,6 +239,7 @@ enum Smoke {
+     /// [`smoke`]: as far as the first frame.
+     Start,
+     /// [`smoke_export`]: a project of this clip, exported.
++    #[cfg(not(concat_ohos))]
+     Export(std::path::PathBuf),
+ }
+ 
+@@ -283,7 +291,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
+ 
+     // Not for a smoke run: it exits through `leave`, past the mark's drop,
+     // and the mark it left put the next real launch in software for nothing.
+-    let (startup_mark, safe) = if smoke == Smoke::No {
++    let (startup_mark, safe) = if !cfg!(concat_ohos) && smoke == Smoke::No {
+         safe_start()
+     } else {
+         (None, false)
+@@ -405,7 +413,11 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
+     // The launch screen's version line, and whether its drop zone is
+     // offered: a drag in from the system is a desk's (see platform.rs).
+     app.set_app_version(env!("CARGO_PKG_VERSION").into());
+-    app.set_can_drop(cfg!(not(any(target_os = "android", target_os = "ios"))));
++    app.set_can_drop(cfg!(not(any(
++        target_os = "android",
++        target_os = "ios",
++        concat_ohos
++    ))));
+     app.set_capcut(concat_host::capcut::drafts_folder().is_some());
+ 
+     // The user's own packages - imported looks, and any effect folder they
+@@ -501,7 +513,8 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
+     // The window at the size the last session left it, maximised if it
+     // was, while Settings > General remembers the layout. A size too big
+     // for this screen is maximised by `platform::fit_to_screen`.
+-    if !phone
++    if !cfg!(concat_ohos)
++        && !phone
+         && let Some(layout) = studio
+             .prefs
+             .layout
+@@ -550,7 +563,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
+     // forbids it - the encoders are asked here, as they were.
+     host::spawn_long(
+         || {
+-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
++            #[cfg(not(any(target_os = "android", target_os = "ios", concat_ohos)))]
+             if let Ok(program) = std::env::current_exe()
+                 && let Err(why) =
+                     concat_media::encode::apart::ask(&program, &[concat_media::encode::apart::FLAG])
+@@ -2895,6 +2908,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
+     // and has been handed to the window. The exit is the one the event
+     // loop's end takes below, for the same reason - the engine's threads
+     // are not waited on.
++    #[cfg(not(concat_ohos))]
+     if smoke == Smoke::Start {
+         // whisper's CPU kernels, which the x86_64 Windows and Linux bundles
+         // carry as modules beside the program, one per CPU generation, for
+@@ -2920,6 +2934,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
+     }
+     // An export run goes on into the loop, where its steps run on a timer
+     // held for the loop's life.
++    #[cfg(not(concat_ohos))]
+     let _smoke_export = match smoke {
+         Smoke::Export(clip) => Some(smoke_export::drive(clip)),
+         Smoke::No | Smoke::Start => None,
+@@ -2996,7 +3011,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
+         if let Some(watch) = &startup_mark {
+             watch.keep();
+         }
++        #[cfg(not(concat_ohos))]
+         leave(1);
++        #[cfg(concat_ohos)]
++        return result;
+     }
+     // Android ends the loop when it destroys the activity - Back on the
+     // launch screen, or the system taking it back - with no close request
+@@ -3018,7 +3036,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
+     });
+     stop_exports();
+     drop(startup_mark);
++    #[cfg(not(concat_ohos))]
+     leave(0);
++    #[cfg(concat_ohos)]
++    Ok(())
+ }
+ 
+ /// Whether a text field has the focus, read or write. Slint says it only
+@@ -3251,6 +3272,7 @@ pub fn draw_in_software() {
+ /// destroyed mutex"), after the export had finished. Those threads are the
+ /// system's, not ours to stop first, and Android ends an app's process
+ /// with a kill, never an `exit`, so nothing on a phone needs the handlers.
++#[cfg(not(concat_ohos))]
+ fn leave(code: i32) -> ! {
+     // The log's last line: a run that got here ended in order, whatever
+     // its code, and the next run reads the lack of this line as a crash.
+diff --git a/src/crates/concat/src/gpu.rs b/src/crates/concat/src/gpu.rs
+index d751011..bddb75c 100644
+--- a/src/crates/concat/src/gpu.rs
++++ b/src/crates/concat/src/gpu.rs
+@@ -204,6 +204,7 @@ impl Gpu {
+     }
+ 
+     /// The device as Slint takes it.
++    #[cfg(not(concat_ohos))]
+     pub fn configuration(&self) -> slint::wgpu_30::WGPUConfiguration {
+         slint::wgpu_30::WGPUConfiguration::Manual {
+             instance: self.instance.clone(),
+diff --git a/src/crates/concat/src/panes/start.rs b/src/crates/concat/src/panes/start.rs
+index dbfe951..cb65f75 100644
+--- a/src/crates/concat/src/panes/start.rs
++++ b/src/crates/concat/src/panes/start.rs
+@@ -185,9 +185,9 @@ impl Default for StartPane {
+ /// On an iPhone the folder is made here, so that the Files app shows it
+ /// from the first launch and not only from the first project.
+ fn default_location() -> String {
+-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
++    #[cfg(not(any(target_os = "android", target_os = "ios", concat_ohos)))]
+     let desktop = dirs::desktop_dir();
+-    #[cfg(any(target_os = "android", target_os = "ios"))]
++    #[cfg(any(target_os = "android", target_os = "ios", concat_ohos))]
+     let desktop = None;
+     let location = location_on(std::env::consts::OS, desktop, home_folder);
+     if cfg!(target_os = "ios")
+diff --git a/src/crates/concat/src/platform_ohos.rs b/src/crates/concat/src/platform_ohos.rs
+new file mode 100644
+index 0000000..a73e91a
+--- /dev/null
++++ b/src/crates/concat/src/platform_ohos.rs
+@@ -0,0 +1,120 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
++
++use std::path::PathBuf;
++
++use slint::PlatformError;
++
++use crate::gpu::Gpu;
++
++pub const MACOS: bool = false;
++pub const OWN_WINDOW_BUTTONS: bool = false;
++
++pub fn set_ui_scale(_percent: Option<u32>) {}
++
++pub fn apply_ui_scale(_window: &slint::Window) {}
++
++pub fn phone() -> bool {
++    std::env::var_os("CONCAT_PHONE").is_some_and(|value| !value.is_empty() && value != "0")
++}
++
++pub fn select_backend(
++    _on_files_dropped: impl Fn(Vec<PathBuf>) + 'static,
++    _on_pressed_away: impl Fn() + 'static,
++    _on_focused: impl Fn() + 'static,
++    _on_exiting: impl Fn() + 'static,
++) -> Result<Option<Gpu>, PlatformError> {
++    Ok(None)
++}
++
++pub fn report_startup_failure(error: &str) {
++    log::error!("start: could not start the window: {error}");
++}
++
++pub fn no_graphics_driver() -> bool {
++    false
++}
++
++pub fn keys(parts: &[&str]) -> String {
++    slint::Keys::from_parts(parts.iter().copied())
++        .map(|keys| keys.to_string())
++        .unwrap_or_default()
++}
++
++pub fn delete_key(shift: bool) -> String {
++    if shift { "Shift+Del" } else { "Del" }.to_owned()
++}
++
++pub fn minimize(_window: &slint::Window) {}
++
++pub fn is_maximized(_window: &slint::Window) -> bool {
++    false
++}
++
++pub fn begin_drag(_window: &slint::Window) {}
++
++pub fn toggle_maximize(_window: &slint::Window) {}
++
++pub fn pick_folder(_title: &str, _start: &str) -> Option<PathBuf> {
++    None
++}
++
++pub fn pick_files_async(
++    title: &str,
++    _filter: Option<(&str, &[&str])>,
++    _on_picked: impl FnOnce(Vec<PathBuf>) + Send + 'static,
++) {
++    log::warn!("import: the OHOS system picker is not installed; nothing was picked ({title})");
++}
++
++pub fn save_file(
++    _title: &str,
++    _directory: &std::path::Path,
++    _name: &str,
++    _filter: (&str, &[&str]),
++) -> Option<PathBuf> {
++    None
++}
++
++pub fn pick_files(_title: &str, _filter: Option<(&str, &[&str])>) -> Option<Vec<PathBuf>> {
++    None
++}
++
++pub fn reveal(path: &str) -> Result<(), String> {
++    Err(format!(
++        "this device has no file manager bridge to open {path} with"
++    ))
++}
++
++pub fn open_link(url: &str) -> Result<(), String> {
++    Err(format!(
++        "this device has no browser bridge to open {url} with"
++    ))
++}
++
++pub fn microphone_allowed() -> bool {
++    false
++}
++
++pub fn published_folder() -> Option<&'static str> {
++    None
++}
++
++pub fn publish_export(
++    _path: PathBuf,
++    _on_done: impl FnOnce(Result<String, String>) + Send + 'static,
++) -> bool {
++    false
++}
++
++pub fn publish_document(
++    _path: PathBuf,
++    _mime: &'static str,
++    _on_done: impl FnOnce(Result<String, String>) + Send + 'static,
++) -> bool {
++    false
++}
++
++pub fn share_log() -> Result<(), String> {
++    Err("the OHOS share bridge is not installed".to_owned())
++}
+diff --git a/src/crates/concat-speech/Cargo.toml b/src/crates/concat-speech/Cargo.toml
+index f7c57ee..ba5ae5b 100644
+--- a/src/crates/concat-speech/Cargo.toml
++++ b/src/crates/concat-speech/Cargo.toml
+@@ -42,11 +42,12 @@ concat-log.workspace = true
+ # Intel Mac's is not used: transcribe.rs, `whisper_gpu`). `raw-api` for
+ # ggml's backend registry: where whisper.cpp is a shared build, its CPU
+ # kernels are loaded by hand (transcribe.rs, `cpu_backend`).
+-whisper-rs = { version = "0.16", features = ["raw-api"] }
+-
+ # Voice isolation's STFT: pure Rust, MIT or Apache-2.0.
+ realfft = { version = "3.5", optional = true }
+ 
++[target.'cfg(not(target_env = "ohos"))'.dependencies]
++whisper-rs = { version = "0.16", features = ["raw-api"] }
++
+ 
+ [target.'cfg(target_os = "macos")'.dependencies]
+ whisper-rs = { version = "0.16", features = ["metal"] }
+diff --git a/src/crates/concat-speech/src/lib.rs b/src/crates/concat-speech/src/lib.rs
+index 176a8bc..dc3d55f 100644
+--- a/src/crates/concat-speech/src/lib.rs
++++ b/src/crates/concat-speech/src/lib.rs
+@@ -23,6 +23,10 @@ pub mod beats;
+ pub mod chatterbox;
+ #[cfg(feature = "isolate")]
+ pub mod isolate;
++#[cfg(not(target_env = "ohos"))]
++pub mod transcribe;
++#[cfg(target_env = "ohos")]
++#[path = "transcribe_ohos.rs"]
+ pub mod transcribe;
+ pub mod tts;
+ #[cfg(feature = "isolate")]
+diff --git a/src/crates/concat-speech/src/transcribe_ohos.rs b/src/crates/concat-speech/src/transcribe_ohos.rs
+new file mode 100644
+index 0000000..a80c13e
+--- /dev/null
++++ b/src/crates/concat-speech/src/transcribe_ohos.rs
+@@ -0,0 +1,304 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
++
++use std::path::PathBuf;
++
++use concat_core::Halt;
++use concat_host::AppDirs;
++use serde::{Deserialize, Serialize};
++
++use crate::{DownloadProgress, JobStage};
++
++pub const LANGUAGES: &[(&str, &str)] = &[
++    ("af", "Afrikaans"),
++    ("az", "Azərbaycanca"),
++    ("id", "Bahasa Indonesia"),
++    ("ms", "Bahasa Melayu"),
++    ("jw", "Basa Jawa"),
++    ("su", "Basa Sunda"),
++    ("bs", "Bosanski"),
++    ("br", "Brezhoneg"),
++    ("ca", "Català"),
++    ("cs", "Čeština"),
++    ("sn", "ChiShona"),
++    ("cy", "Cymraeg"),
++    ("da", "Dansk"),
++    ("de", "Deutsch"),
++    ("et", "Eesti"),
++    ("en", "English"),
++    ("es", "Español"),
++    ("eu", "Euskara"),
++    ("fo", "Føroyskt"),
++    ("fr", "Français"),
++    ("gl", "Galego"),
++    ("ha", "Hausa"),
++    ("hr", "Hrvatski"),
++    ("is", "Íslenska"),
++    ("it", "Italiano"),
++    ("sw", "Kiswahili"),
++    ("ht", "Kreyòl ayisyen"),
++    ("la", "Latina"),
++    ("lv", "Latviešu"),
++    ("lb", "Lëtzebuergesch"),
++    ("lt", "Lietuvių"),
++    ("ln", "Lingála"),
++    ("hu", "Magyar"),
++    ("mg", "Malagasy"),
++    ("mt", "Malti"),
++    ("mi", "Māori"),
++    ("nl", "Nederlands"),
++    ("no", "Norsk bokmål"),
++    ("nn", "Norsk nynorsk"),
++    ("oc", "Occitan"),
++    ("haw", "ʻŌlelo Hawaiʻi"),
++    ("uz", "Oʻzbekcha"),
++    ("pl", "Polski"),
++    ("pt", "Português"),
++    ("ro", "Română"),
++    ("sq", "Shqip"),
++    ("sk", "Slovenčina"),
++    ("sl", "Slovenščina"),
++    ("so", "Soomaali"),
++    ("fi", "Suomi"),
++    ("sv", "Svenska"),
++    ("tl", "Tagalog"),
++    ("vi", "Tiếng Việt"),
++    ("tr", "Türkçe"),
++    ("tk", "Türkmençe"),
++    ("yo", "Yorùbá"),
++    ("el", "Ελληνικά"),
++    ("ba", "Башҡортса"),
++    ("be", "Беларуская"),
++    ("bg", "Български"),
++    ("kk", "Қазақ тілі"),
++    ("mk", "Македонски"),
++    ("mn", "Монгол"),
++    ("ru", "Русский"),
++    ("sr", "Српски"),
++    ("tt", "Татарча"),
++    ("tg", "Тоҷикӣ"),
++    ("uk", "Українська"),
++    ("hy", "Հայերեն"),
++    ("yi", "ייִדיש"),
++    ("he", "עברית"),
++    ("ur", "اردو"),
++    ("ar", "العربية"),
++    ("sd", "سنڌي"),
++    ("fa", "فارسی"),
++    ("ps", "پښتو"),
++    ("ne", "नेपाली"),
++    ("mr", "मराठी"),
++    ("sa", "संस्कृतम्"),
++    ("hi", "हिन्दी"),
++    ("as", "অসমীয়া"),
++    ("bn", "বাংলা"),
++    ("pa", "ਪੰਜਾਬੀ"),
++    ("gu", "ગુજરાતી"),
++    ("ta", "தமிழ்"),
++    ("te", "తెలుగు"),
++    ("kn", "ಕನ್ನಡ"),
++    ("ml", "മലയാളം"),
++    ("si", "සිංහල"),
++    ("th", "ไทย"),
++    ("lo", "ລາວ"),
++    ("bo", "བོད་སྐད"),
++    ("my", "မြန်မာ"),
++    ("ka", "ქართული"),
++    ("ko", "한국어"),
++    ("am", "አማርኛ"),
++    ("km", "ខ្មែរ"),
++    ("zh", "中文"),
++    ("ja", "日本語"),
++    ("yue", "粵語"),
++];
++
++struct KnownModel {
++    id: &'static str,
++    label: &'static str,
++    blurb: &'static str,
++    approx_bytes: u64,
++    english_only: bool,
++}
++
++const KNOWN_MODELS: &[KnownModel] = &[
++    KnownModel {
++        id: "tiny.en",
++        label: "Tiny (English)",
++        blurb: "Fastest draft. Rough on names and punctuation.",
++        approx_bytes: 77_704_715,
++        english_only: true,
++    },
++    KnownModel {
++        id: "tiny",
++        label: "Tiny (Multilingual)",
++        blurb: "Fastest draft, any language.",
++        approx_bytes: 77_691_713,
++        english_only: false,
++    },
++    KnownModel {
++        id: "base.en",
++        label: "Base (English)",
++        blurb: "The sweet spot: solid captions at ~10x realtime.",
++        approx_bytes: 147_964_211,
++        english_only: true,
++    },
++    KnownModel {
++        id: "base",
++        label: "Base (Multilingual)",
++        blurb: "Solid captions, any language.",
++        approx_bytes: 147_951_465,
++        english_only: false,
++    },
++    KnownModel {
++        id: "small.en",
++        label: "Small (English)",
++        blurb: "Noticeably better wording; a few times slower.",
++        approx_bytes: 487_614_201,
++        english_only: true,
++    },
++    KnownModel {
++        id: "small",
++        label: "Small (Multilingual)",
++        blurb: "Best quality offered, any language.",
++        approx_bytes: 487_601_967,
++        english_only: false,
++    },
++];
++
++fn known(id: &str) -> Option<&'static KnownModel> {
++    KNOWN_MODELS.iter().find(|model| model.id == id)
++}
++
++pub fn english_only(id: &str) -> bool {
++    known(id).is_some_and(|model| model.english_only)
++}
++
++fn model_archive(id: &str) -> String {
++    format!("ggml-{id}.bin")
++}
++
++fn model_upstream(id: &str) -> String {
++    format!(
++        "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-{id}.bin"
++    )
++}
++
++fn models_dir(dirs: &AppDirs) -> Result<PathBuf, String> {
++    let dir = dirs.data.join("whisper-models");
++    std::fs::create_dir_all(&dir)
++        .map_err(|error| format!("could not create {}: {error}", dir.display()))?;
++    Ok(dir)
++}
++
++#[derive(Serialize, Clone, Debug)]
++#[serde(rename_all = "camelCase")]
++pub struct ModelStatus {
++    pub id: String,
++    pub label: String,
++    pub blurb: String,
++    pub english_only: bool,
++    pub size_bytes: u64,
++    pub downloaded: bool,
++}
++
++#[derive(Serialize, Clone, Debug)]
++#[serde(rename_all = "camelCase")]
++pub struct TranscriberStatus {
++    pub models_dir: String,
++    pub models: Vec<ModelStatus>,
++}
++
++#[derive(Serialize, Clone, Debug, PartialEq)]
++#[serde(rename_all = "camelCase")]
++pub struct Segment {
++    pub start: f64,
++    pub end: f64,
++    pub text: String,
++}
++
++#[derive(Deserialize, Clone, Debug)]
++#[serde(rename_all = "camelCase")]
++pub struct TranscribeRequest {
++    pub path: String,
++    pub audio_stream: Option<u32>,
++    pub source_start: f64,
++    pub window: f64,
++    pub model_id: String,
++    #[serde(default)]
++    pub language: Option<String>,
++}
++
++pub struct Transcriber;
++
++impl Default for Transcriber {
++    fn default() -> Self {
++        Self::new()
++    }
++}
++
++impl Transcriber {
++    pub fn new() -> Self {
++        Self
++    }
++
++    pub fn status(dirs: &AppDirs) -> Result<TranscriberStatus, String> {
++        let dir = models_dir(dirs)?;
++        Ok(TranscriberStatus {
++            models_dir: dir.to_string_lossy().into_owned(),
++            models: KNOWN_MODELS
++                .iter()
++                .map(|model| ModelStatus {
++                    id: model.id.to_owned(),
++                    label: model.label.to_owned(),
++                    blurb: model.blurb.to_owned(),
++                    english_only: model.english_only,
++                    size_bytes: model.approx_bytes,
++                    downloaded: dir.join(format!("ggml-{}.bin", model.id)).is_file(),
++                })
++                .collect(),
++        })
++    }
++
++    pub fn model_sources(id: &str) -> Option<(String, Vec<String>)> {
++        known(id)?;
++        let file = model_archive(id);
++        let sources = concat_host::models::sources(&file, &model_upstream(id));
++        Some((file, sources))
++    }
++
++    pub fn download_model(
++        &self,
++        _dirs: &AppDirs,
++        _id: &str,
++        _progress: impl FnMut(DownloadProgress),
++    ) -> Result<(), Halt> {
++        Err("Whisper transcription is not available on OHOS yet".into())
++    }
++
++    pub fn cancel_download(&self) {}
++
++    pub fn delete_model(&self, dirs: &AppDirs, id: &str) -> Result<(), String> {
++        let file = models_dir(dirs)?.join(format!("ggml-{id}.bin"));
++        std::fs::remove_file(&file)
++            .map_err(|error| format!("could not remove {}: {error}", file.display()))
++    }
++
++    pub fn loaded_model(&self) -> Option<String> {
++        None
++    }
++
++    pub fn transcribe(
++        &self,
++        _dirs: &AppDirs,
++        _request: &TranscribeRequest,
++        _progress: impl FnMut(JobStage) + Send + 'static,
++    ) -> Result<Vec<Segment>, Halt> {
++        Err("Whisper transcription is not available on OHOS yet".into())
++    }
++
++    pub fn cancel(&self) {}
++}
++
++pub fn cpu_backend() -> Result<String, String> {
++    Err("Whisper transcription is not available on OHOS yet".to_owned())
++}

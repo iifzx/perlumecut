@@ -1,0 +1,45 @@
+[package]
+name = "concat-harmony"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Concat engine's HarmonyOS NAPI entry: the Phase 1 device-verification slice."
+
+# NAPI 桥（ohos-rs 标准，docs/05）。cdylib 进 HAP 的 libs/arm64，ArkTS 以
+# `import ... from 'libconcat_harmony.so'` 调用。
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi-ohos = "1.2"
+napi-derive-ohos = "1"
+concat-core = { path = "../concat-core" }
+concat-media = { path = "../concat-media" }
+concat-render = { path = "../concat-render" }
+# 预览时间线的 effects（ShaderPass）与蒙版都来自工程模型/效果目录；
+# 只取数据与解析，不碰 FFmpeg 导出链（docs/10）。
+concat-effects = { path = "../concat-effects" }
+concat-project = { path = "../concat-project" }
+log = "0.4"
+pollster = "0.4"
+serde_json.workspace = true
+
+[build-dependencies]
+napi-build-ohos = "1.2"
+
+[lints.rust]
+missing_docs = "warn"
+
+# OH_AVCodec 能力探测（codecCapability NAPI）。concat-media 已在 ohos 上依赖
+# 本 crate；桥直接引用以暴露真机能力枚举（docs/06 基准）。
+[target.'cfg(all(target_os = "linux", target_env = "ohos"))'.dependencies]
+concat-ohcodec = { path = "../concat-ohcodec" }
+# Vulkan 扩展探测（docs/24 §二）：只用来枚举驱动给了哪些扩展、某个命令
+# 指针在不在，不建设备。ash 本来就在 wgpu-hal 的 Vulkan 后端里编过。
+ash = "0.38"
+# wgpu 自己的 Vulkan 设备：外部 VkImage 必须由同一设备创建和接管。
+wgpu-hal = { version = "30", default-features = false, features = ["vulkan"] }
+wgpu-types = "30"
+# XComponent 的 OHNativeWindow 句柄 ↔ wgpu Surface（raw-window-handle 的 ohos
+# 变体；docs/07 预览通路）。只在 ohos 上编进 cdylib。
+raw-window-handle = "0.6"

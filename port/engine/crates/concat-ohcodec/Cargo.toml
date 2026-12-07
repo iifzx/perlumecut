@@ -1,0 +1,12 @@
+[package]
+name = "concat-ohcodec"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "OH_AVCodec (HarmonyOS system codec) bindings: the platform's hardware video encoders and decoders, in sync-buffer mode."
+
+[dependencies]
+
+[lints]
+workspace = true

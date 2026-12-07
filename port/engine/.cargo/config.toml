@@ -1,0 +1,36 @@
+# Concat 鸿蒙移植 — 引擎工作区交叉编译配置
+# 与 port/native 同款链接器配置，外加 FFMPEG_DIR（ffmpeg-sys-the-third 从这里找头文件/库）。
+# NDK 经 junction D:/ohos-ndk 访问（含空格路径会碎，见 docs/02）。
+
+[target.aarch64-unknown-linux-ohos]
+linker = "D:/ohos-ndk/llvm/bin/clang.exe"
+ar = "D:/ohos-ndk/llvm/bin/llvm-ar.exe"
+rustflags = [
+  "-C", "link-arg=--target=aarch64-linux-ohos",
+  "-C", "link-arg=--sysroot=D:/ohos-ndk/sysroot",
+]
+
+[env]
+CC_aarch64_unknown_linux_ohos = "D:/ohos-ndk/llvm/bin/clang.exe"
+CXX_aarch64_unknown_linux_ohos = "D:/ohos-ndk/llvm/bin/clang++.exe"
+AR_aarch64_unknown_linux_ohos = "D:/ohos-ndk/llvm/bin/llvm-ar.exe"
+RANLIB_aarch64_unknown_linux_ohos = "D:/ohos-ndk/llvm/bin/llvm-ranlib.exe"
+CFLAGS_aarch64_unknown_linux_ohos = "--sysroot=D:/ohos-ndk/sysroot -D__MUSL__"
+CXXFLAGS_aarch64_unknown_linux_ohos = "--sysroot=D:/ohos-ndk/sysroot -D__MUSL__"
+# ffmpeg-the-third 6.0.0 绑定（支持 8.0/8.1/9.0），指向 port/vendor 的 LGPL 静态前缀
+FFMPEG_DIR = "D:/MyData/Mywork_Files/concutharmony/port/vendor/ffmpeg/aarch64-linux-ohos"
+# ffmpeg-sys 的 feature 探测用 libclang 解析 FFmpeg 头文件；NDK 自带 libclang.dll（clang 15）
+LIBCLANG_PATH = "D:/ohos-ndk/llvm/bin"
+# NDK libclang 不自动定位 resource dir（stddef.h 等内建头），显式注入；
+# bindgen 解析 FFmpeg 真实头文件还需 libc 头（stdlib.h 等）——OHOS sysroot 是
+# Android NDK 式布局，arch 专属头在 usr/include/aarch64-linux-ohos/。
+# 关键：--target=aarch64-linux-ohos 必须传给 bindgen，否则按宿主（x86_64 Windows）
+# 布局生成绑定，设备上结构体大小/对齐全错。
+# FFMPEG_SYS_EXTRA_CLANG_ARGS 由 patches/ffmpeg-sys-the-third 的补丁消费
+# （check_features 与 bindgen 两处）；BINDGEN_EXTRA_CLANG_ARGS 供 bindgen 原生兜底。
+FFMPEG_SYS_EXTRA_CLANG_ARGS = "--target=aarch64-linux-ohos -resource-dir D:/ohos-ndk/llvm/lib/clang/15.0.4 -isystem D:/ohos-ndk/sysroot/usr/include -isystem D:/ohos-ndk/sysroot/usr/include/aarch64-linux-ohos"
+BINDGEN_EXTRA_CLANG_ARGS = "--target=aarch64-linux-ohos -resource-dir D:/ohos-ndk/llvm/lib/clang/15.0.4 -isystem D:/ohos-ndk/sysroot/usr/include -isystem D:/ohos-ndk/sysroot/usr/include/aarch64-linux-ohos"
+# napi-build-ohos 约定：OHOS_NDK_HOME 指向 native 目录的父级（openharmony SDK 根），
+# 它自己拼 {ndk}/native/sysroot 与 {ndk}/native/llvm/lib 的链接搜索路径；
+# 路径不能带空格 → junction D:/ohos-sdk（同 docs/02 的 ohos-ndk 做法）
+OHOS_NDK_HOME = "D:/ohos-sdk"

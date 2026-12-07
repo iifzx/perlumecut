@@ -1,0 +1,7 @@
+{
+  "src": [
+    "pages/Player",
+    "pages/Index",
+    "pages/UiProbe"
+  ]
+}

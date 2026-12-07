@@ -1,0 +1,6 @@
+{
+  // 合并进 entry/oh-package.json5 的 dependencies（保留原有键）
+  "dependencies": {
+    "libconcat_harmony.so": "file:./src/main/cpp/types/libconcat_harmony"
+  }
+}

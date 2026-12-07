@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "离线视频剪辑：多轨时间线、字幕、特效与导出（平板 / PC）"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "PerlumeCut 主界面：媒体库、预览、检查器与时间线"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "PerlumeCut"
+    },
+    {
+      "name": "microphone_reason",
+      "value": "录制旁白时需要麦克风"
+    },
+    {
+      "name": "form_recent_projects_name",
+      "value": "最近工程"
+    },
+    {
+      "name": "form_recent_projects_desc",
+      "value": "列出手上最近的工程，点一条直接打开"
+    }
+  ]
+}

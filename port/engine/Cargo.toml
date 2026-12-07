@@ -1,0 +1,108 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+# 鸿蒙移植工作区：引擎 crate 从上游 concat-upstream 复制（AGPL-3.0-or-later），
+# 上游保持只读基线。本表的值与上游 src/Cargo.toml 对齐；差异处有注释。
+
+[workspace.package]
+version = "0.2.12"
+edition = "2024"
+rust-version = "1.93"
+license = "AGPL-3.0-or-later"
+
+[workspace.dependencies]
+concat-core = { path = "crates/concat-core" }
+concat-media = { path = "crates/concat-media" }
+concat-stretch = { path = "crates/concat-stretch" }
+concat-project = { path = "crates/concat-project" }
+concat-render = { path = "crates/concat-render" }
+concat-export = { path = "crates/concat-export" }
+concat-host = { path = "crates/concat-host" }
+concat-api = { path = "crates/concat-api" }
+concat-server = { path = "crates/concat-server" }
+concat-mcp = { path = "crates/concat-mcp" }
+concat-speech = { path = "crates/concat-speech" }
+concat = { path = "crates/concat" }
+concat-effects = { path = "crates/concat-effects" }
+concat-text = { path = "crates/concat-text" }
+concat-vision = { path = "crates/concat-vision" }
+concat-log = { path = "crates/concat-log" }
+concat-sched = { path = "crates/concat-sched" }
+concat-cli = { path = "crates/concat-cli" }
+
+# float_roundtrip：保存写出的每个数重开时原样读回，剪切点不因精度漂移一帧（上游同款）
+serde_json = { version = "1", features = ["float_roundtrip"] }
+thiserror = "2"
+clap = { version = "4", features = ["derive", "env"] }
+schemars = "1"
+
+# GPU 合成器（concat-render 的 gpu feature）。上游 pinned major 与 Slint 1.17 共享设备；
+# 本工作区无 Slint，直接用上游的 wgpu-hal 补丁（Vulkan 内存门修复，见 [patch]）。
+wgpu = "30"
+pollster = "0.4"
+
+# ONNX Runtime。差异（ohos 移植决策）：
+#   上游默认 download-binaries + 平台加速器（NNAPI 等）；pyke 不发布 ohos 预编译包，
+#   编译期即失败。本工作区改 load-dynamic：编译期不链接，运行时 dlopen
+#   libonnxruntime.so——Phase 1 引擎点亮不跑推理；Phase 5 再交叉编译
+#   ONNX Runtime ohos 版并把搜索路径接到鸿蒙沙箱（详见 docs/05）。
+#   api-27 与上游 not(macos+x86_64) 分支一致；鸿蒙的 ORT 1.23.2（r131）
+#   只到 API 23，故降到 api-23——ort 按 feature 门控，低版本库不会问高版本表。
+ort = { version = "=2.0.0-rc.13", default-features = false, features = [
+  "std", "ndarray", "tracing", "load-dynamic", "api-23" ] }
+
+[workspace.lints.rust]
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+# Cleverness is the enemy of a codebase you maintain alone.（上游原文）
+too_many_arguments = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
+[profile.quick.package.concat]
+opt-level = 1
+codegen-units = 16
+
+[profile.app]
+inherits = "release"
+lto = "fat"
+panic = "abort"
+strip = "symbols"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev]
+incremental = false
+
+[profile.test]
+incremental = false
+
+# 上游对 wgpu-hal 30.0.1 的补丁：Vulkan 内存门读取分配所在堆（#746），
+# ohos 的 Vulkan 路径同样受益。补丁源指向只读上游树。
+# cpal fork：ohos 的 target_os 也是 "linux"（target_env="ohos"），上游 cpal 0.16 会把
+# alsa/jack 拉进鸿蒙构建。fork 排除 ohos 并把音频宿主映射到 cpal 自带 null host；
+# Phase 3 在 patches/cpal 内实现 OH_Audio 后端（见 docs/01 性能形态表）。
+# ffmpeg-sys fork：注入点 FFMPEG_SYS_EXTRA_CLANG_ARGS——NDK libclang 不自动定位
+# resource dir，feature 探测与 bindgen 均需 -resource-dir（见 docs/04 坑 7）。
+[patch.crates-io]
+wgpu-hal = { path = "../../concat-upstream/src/patches/wgpu-hal" }
+cpal = { path = "patches/cpal" }
+ffmpeg-sys-the-third = { path = "patches/ffmpeg-sys-the-third" }
+# fontique 0.11.1 的 ohos 分支：鸿蒙没有 fontconfig，系统字体改扫 /system/fonts。
+fontique = { path = "patches/fontique" }
+i-slint-renderer-software = { path = "patches/i-slint-renderer-software" }
+# whisper-rs-sys：whisper.cpp 用 OHOS NDK 交叉编译（原包按宿主 cmake 构建，
+# 且把源码打进 crate）。源码改由 port/vendor/whisper 提供，鸿蒙静态链 libc++/libc++abi。
+whisper-rs-sys = { path = "patches/whisper-rs-sys" }

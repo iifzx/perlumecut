@@ -1,0 +1,24 @@
+# Concat 鸿蒙移植 — Rust 交叉编译配置
+# NDK 原路径 D:/Program Files/DevEco Studio/sdk/default/openharmony/native
+# 路径含空格，cc-rs/cmake 等构建工具会对 CFLAGS 按空格分词导致参数碎裂，
+# 因此用 junction D:/ohos-ndk 指向 NDK（PowerShell New-Item -ItemType Junction）。
+# 等价于 NDK 的 aarch64-unknown-linux-ohos-clang 包装脚本：
+#   clang -target aarch64-linux-ohos --sysroot=<ndk>/sysroot -D__MUSL__ "$@"
+
+[target.aarch64-unknown-linux-ohos]
+linker = "D:/ohos-ndk/llvm/bin/clang.exe"
+ar = "D:/ohos-ndk/llvm/bin/llvm-ar.exe"
+rustflags = [
+  "-C", "link-arg=--target=aarch64-linux-ohos",
+  "-C", "link-arg=--sysroot=D:/ohos-ndk/sysroot",
+]
+
+# cc/build-script 系 C 编译环境（FFmpeg 胶水层等）
+# 注：cc-rs 自动按 target 追加 --target=aarch64-unknown-linux-ohos，无需重复
+[env]
+CC_aarch64_unknown_linux_ohos = "D:/ohos-ndk/llvm/bin/clang.exe"
+CXX_aarch64_unknown_linux_ohos = "D:/ohos-ndk/llvm/bin/clang++.exe"
+AR_aarch64_unknown_linux_ohos = "D:/ohos-ndk/llvm/bin/llvm-ar.exe"
+RANLIB_aarch64_unknown_linux_ohos = "D:/ohos-ndk/llvm/bin/llvm-ranlib.exe"
+CFLAGS_aarch64_unknown_linux_ohos = "--sysroot=D:/ohos-ndk/sysroot -D__MUSL__"
+CXXFLAGS_aarch64_unknown_linux_ohos = "--sysroot=D:/ohos-ndk/sysroot -D__MUSL__"

@@ -1,0 +1,44 @@
+[package]
+name = "concat-ohos"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Concat 鸿蒙入口壳：官方 Slint 前端 + i-slint-backend-ohos（M0 探针）"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi-ohos = "1.2"
+napi-derive-ohos = "1"
+slint = { version = "=1.18.1", default-features = false, features = [
+  "std",
+  "renderer-software",
+  "compat-1-2",
+  "unstable-fontique-011",
+] }
+i-slint-backend-ohos = { path = "../i-slint-backend-ohos" }
+concat = { workspace = true }
+# 系统 TTS 的官方钩子：set_system_voice 把 Core Speech Kit 接进 speech 引擎。
+concat-speech = { workspace = true }
+# ONNX Runtime 的加载入口（r131）：人声分离/抠像走 ort 的 load-dynamic，
+# 这里在引擎线程把鸿蒙包里的 libonnxruntime.so 指给它。
+ort = { workspace = true }
+# 自检要按生产路径建 Session（r132）：Model::from_bytes_on_cpu 与分离用的同一封装。
+concat-vision = { workspace = true }
+# 旁白录制：官方 record 的系统麦克风钩子（install_system_microphone）。
+concat-host = { workspace = true }
+# 开设备熔断（r86）：启动时读上一轮留下的 gpu-open.lock，关掉本进程的
+# 设备入口。直接依赖是为了拿到 concat_render::gpu::disable_device_open。
+concat-render = { workspace = true, features = ["gpu"] }
+log = "0.4"
+png = "0.17"
+# 崩溃兜底（r83）：SIGSEGV/SIGABRT… 处理器只用 libc 的 open/write/close。
+libc = "0.2"
+
+[build-dependencies]
+napi-build-ohos = "1.2"
+slint-build = "=1.18.1"
+
+[lints]
+workspace = true

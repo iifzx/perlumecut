@@ -1,0 +1,17 @@
+[package]
+name = "hello-ohos"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+
+# cdylib = 最终进 HAP 的形态（NAPI 加载）；bin = 验证静态可执行链接（crt1 链路）
+[lib]
+name = "hello_ohos"
+crate-type = ["cdylib"]
+
+[[bin]]
+name = "hello-ohos-bin"
+path = "src/main.rs"
+
+[build-dependencies]
+cc = "1"

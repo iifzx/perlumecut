@@ -1,0 +1,64 @@
+ConcutHarmony — 鸿蒙版 Concat
+Copyright (C) 2026 ConcutHarmony contributors
+
+本应用（包名 com.concutharmony.editor）包含并链接 Concat 引擎与官方 Slint 前端，
+Concat 以 GNU Affero General Public License v3.0 or later（AGPL-3.0-or-later）发布，
+Copyright (C) Jareer Abdullah and Concat contributors。
+本仓库中的鸿蒙移植层（i-slint-backend-ohos、concat-ohos、projects/ 等）同样以
+AGPL-3.0-or-later 发布。完整许可证文本见同目录 LICENSE。
+
+依 AGPL-3.0 第 13 条，使用本应用（包括通过网络使用）的人有权获得对应源码。
+源码发布地址在上架时随应用说明一并提供；在此之前，请向分发者索取。
+================================================================================
+
+第三方组件（随应用二进制分发）
+
+1. Concat（引擎 + Slint 前端）
+   许可证：AGPL-3.0-or-later
+   源码：https://github.com/jub0t/Concat
+
+2. Slint 1.18.1（UI 工具包，软件渲染器）
+   许可证：GPL-3.0-only / Slint Royalty-free 2.0 / 商业许可 三选一
+   本应用整体以 AGPL-3.0-or-later 发布，Slint 依 GPL-3.0-only 与之结合
+   （AGPL-3.0 第 13 条允许与 GPL-3.0 作品结合）。
+   源码：https://github.com/slint-ui/slint
+
+3. FFmpeg 8.1（解码/编码/滤镜，静态链接）
+   许可证：LGPL-2.1-or-later。构建未启用 --enable-gpl 与 --enable-nonfree。
+   源码与构建脚本：见本仓库 port/tools/ffmpeg-ohos.sh 与 port/vendor/ffmpeg/。
+   依 LGPL 第 6 条，静态链接需可重新链接：本应用同时以 AGPL 提供全部源码，
+   可据此重新构建。
+
+4. whisper.cpp（语音识别，静态库）
+   许可证：MIT，Copyright (c) 2023-2024 The ggml authors
+   源码：https://github.com/ggml-org/whisper.cpp
+
+5. ONNX Runtime 1.23.2（libonnxruntime.so，来自 @ohos/onnxruntime）
+   许可证：MIT
+   源码：https://github.com/microsoft/onnxruntime
+
+6. OpenCC 简繁转换表（t2s：TSCharacters.txt / TSPhrases.txt，编入二进制）
+   许可证：Apache-2.0
+   源码：https://github.com/BYVoid/OpenCC
+
+7. Rust crates（Cargo.lock 所列，主要为 MIT / Apache-2.0）
+   包含 slint / i-slint-*、ort 2.0.0-rc.13、napi-ohos、image、libc、png 等。
+   各 crate 的许可证见其发布页。
+
+8. HarmonyOS SDK / ArkUI / Core Speech Kit
+   依华为开发者协议使用，不随本包再分发。
+
+================================================================================
+模型（运行时由用户下载，不随安装包分发）
+
+- Whisper ggml tiny/base/small（OpenAI 权重 MIT，ggml 转换见 whisper.cpp）
+- Chatterbox Turbo ONNX（Resemble AI；上游仓库 resemble-ai/chatterbox 为 MIT，
+  HF 模型卡未单列许可，按上游 MIT 处理；含 PerTh 隐水印）
+- RobustVideoMatting rvm_mobilenetv3_fp32（GPL-3.0，上游 README「Code is re-released under GPL-3.0 license」）
+- ISNet general use（Apache-2.0）
+- SlimSAM 77 uniform（Apache-2.0）
+- Real-ESRGAN general x4v3（BSD-3-Clause）
+- Spleeter 2stems fp16（MIT）
+
+模型由应用在用户操作下从 github.com / huggingface.co / hf-mirror.com 或用户自填地址下载，
+存放于应用沙箱，不上传、不转售。

@@ -1,0 +1,45 @@
+# Build output and caches: none of this belongs in the repository.
+target/
+target-ohos/
+**/target/
+**/target-ohos/
+build/
+**/build/
+!docs/**/build/
+dist/
+.hvigor/
+**/.hvigor/
+**/.cxx/
+**/oh_modules/
+**/node_modules/
+**/.idea/
+tmp-tools/
+.workbuddy/
+
+# Media and models kept for testing, not shipped with the source.
+port/testdata/
+concat-upstream/
+**/rawfile/**/*.mp4
+**/rawfile/**/*.mov
+**/rawfile/**/*.mkv
+**/rawfile/**/*.onnx
+**/rawfile/**/*.bin
+**/rawfile/**/*.gguf
+
+# Prebuilt third-party and port libraries: rebuilt from source, or fetched.
+port/vendor/
+port/hap-integration/libs/
+projects/prebuilt/
+**/*.so
+**/*.a
+**/*.hap
+**/*.hsp
+**/*.har
+**/*.zip
+**/*.7z
+
+# Editor and tool droppings.
+*.log
+**/*.log
+.DS_Store
+Thumbs.db

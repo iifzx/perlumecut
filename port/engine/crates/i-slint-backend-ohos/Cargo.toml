@@ -1,0 +1,26 @@
+[package]
+name = "i-slint-backend-ohos"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Slint 的鸿蒙后端：窗口 / 输入 / 软件渲染（M0 探针阶段）"
+
+[dependencies]
+# 官方前端原样：同一份 Slint 1.18.1。默认特性关闭（默认带 femtovg 与 winit）。
+slint = { version = "=1.18.1", default-features = false, features = [
+  "std",
+  "renderer-software",
+  "compat-1-2",
+  "unstable-fontique-011",
+] }
+i-slint-core = "=1.18.1"
+i-slint-renderer-software = "=1.18.1"
+i-slint-common = { version = "=1.18.1", features = ["shared-fontique"] }
+bytemuck = { version = "1.13", features = ["derive"] }
+
+[target.'cfg(all(target_os = "linux", target_env = "ohos"))'.dependencies]
+# R1-GL：femtovg（OpenGL ES）渲染器；EGL 上下文由本 crate 的 egl.rs 提供。
+i-slint-renderer-femtovg = { version = "=1.18.1", features = ["opengl"] }
+
+[lints]
+workspace = true

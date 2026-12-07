@@ -1,0 +1,13 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Please describe the basic information.",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {
+    "libconcat_harmony.so": "file:./src/main/cpp/types/libconcat_harmony",
+    "libconcat_ohos.so": "file:./src/main/cpp/types/libconcat_ohos"
+  }
+}
+

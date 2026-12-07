@@ -1,0 +1,447 @@
+// M0 探针：官方主题令牌 + 官方 Hanken Grotesk + 系统中文字体回退。
+// 布局比例照官方启动页（1586×1057 逻辑），只是为了在真机上验证渲染，
+// 不是产品界面；M1 起换成官方 ui/start.slint。
+
+export component ProbeWindow inherits Window {
+    in property <string> clock;
+    in property <float> progress;
+    in property <int> frames;
+    in property <string> info;
+    in property <string> perf;
+    background: #0e0e10;
+
+    VerticalLayout {
+        // ── 顶部 56 ────────────────────────────────────────────────
+        Rectangle {
+            height: 56px;
+            background: #161619;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: center;
+                    Rectangle {
+                        width: 26px;
+                        height: 26px;
+                        border-radius: 6px;
+                        background: #cbf53f;
+                        Text {
+                            text: "C";
+                            color: #15220a;
+                            font-family: "Hanken Grotesk";
+                            font-size: 15px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                    Text {
+                        text: "ConcutHarmony";
+                        color: #e8e8ea;
+                        font-family: "Hanken Grotesk";
+                        font-size: 14px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: "Slint 1.18.1 · HarmonyOS";
+                        color: #9a9aa0;
+                        font-family: "Hanken Grotesk";
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: center;
+                    Text {
+                        text: "探针 / M0";
+                        color: #cbf53f;
+                        font-family: "Hanken Grotesk";
+                        font-size: 11px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 92px;
+                        height: 28px;
+                        border-radius: 7px;
+                        background: #cbf53f;
+                        Text {
+                            text: "新建工程";
+                            color: #15220a;
+                            font-size: 12px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── 主体 ───────────────────────────────────────────────────
+        HorizontalLayout {
+            padding: 24px;
+            spacing: 18px;
+
+            // 左：最近工程（32%）
+            Rectangle {
+                width: 32%;
+                background: #161619;
+                border-radius: 7px;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+
+                    Text {
+                        text: "最近工程";
+                        color: #e8e8ea;
+                        font-size: 12px;
+                        font-weight: 600;
+                        height: 20px;
+                    }
+                    Text {
+                        text: "1586 × 1057 · 30 fps · Rec.709";
+                        color: #77777d;
+                        font-family: "Hanken Grotesk";
+                        font-size: 10px;
+                        height: 16px;
+                    }
+
+                    Rectangle {
+                        height: 54px;
+                        border-radius: 7px;
+                        background: #1e1e22;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            spacing: 10px;
+                            Rectangle {
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 5px;
+                                background: #323235;
+                                Text {
+                                    text: "4K";
+                                    color: #cbf53f;
+                                    font-family: "Hanken Grotesk";
+                                    font-size: 11px;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: "12 段 · 4K 长片";
+                                    color: #e8e8ea;
+                                    font-size: 12px;
+                                    height: 18px;
+                                }
+                                Text {
+                                    text: "120s · 48.5 Mbps";
+                                    color: #77777d;
+                                    font-family: "Hanken Grotesk";
+                                    font-size: 10px;
+                                    height: 14px;
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 54px;
+                        border-radius: 7px;
+                        background: #1e1e22;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            spacing: 10px;
+                            Rectangle {
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 5px;
+                                background: #323235;
+                                Text {
+                                    text: "HD";
+                                    color: #9a9aa0;
+                                    font-family: "Hanken Grotesk";
+                                    font-size: 11px;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: "工程包 · 1080p";
+                                    color: #e8e8ea;
+                                    font-size: 12px;
+                                    height: 18px;
+                                }
+                                Text {
+                                    text: "156.5s · 12.1 Mbps";
+                                    color: #77777d;
+                                    font-family: "Hanken Grotesk";
+                                    font-size: 10px;
+                                    height: 14px;
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 54px;
+                        border-radius: 7px;
+                        background: #1e1e22;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            spacing: 10px;
+                            Rectangle {
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 5px;
+                                background: #323235;
+                                Text {
+                                    text: "TXT";
+                                    color: #9a9aa0;
+                                    font-family: "Hanken Grotesk";
+                                    font-size: 10px;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: "字幕与文本预置";
+                                    color: #e8e8ea;
+                                    font-size: 12px;
+                                    height: 18px;
+                                }
+                                Text {
+                                    text: "45 预置 · 15 语言";
+                                    color: #77777d;
+                                    font-size: 10px;
+                                    height: 14px;
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { vertical-stretch: 1; background: transparent; }
+                }
+            }
+
+            // 右：新建工程
+            Rectangle {
+                background: #161619;
+                border-radius: 7px;
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 14px;
+
+                    Text {
+                        text: "新建工程";
+                        color: #e8e8ea;
+                        font-size: 15px;
+                        font-weight: 600;
+                        height: 24px;
+                    }
+                    Text {
+                        text: "官方主题令牌：page #151517 · panel #212123 · field #323235 · accent #cbf53f";
+                        color: #77777d;
+                        font-family: "Hanken Grotesk";
+                        font-size: 10px;
+                        height: 18px;
+                    }
+
+                    Rectangle { height: 1px; background: #2b2b2e; }
+
+                    HorizontalLayout {
+                        spacing: 14px;
+                        VerticalLayout {
+                            spacing: 6px;
+                            Text { text: "分辨率"; color: #9a9aa0; font-size: 11px; height: 16px; }
+                            Rectangle {
+                                height: 34px;
+                                border-radius: 7px;
+                                background: #26262b;
+                                border-width: 1px;
+                                border-color: #3a3a40;
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    Text {
+                                        text: "3840 × 2160";
+                                        color: #e8e8ea;
+                                        font-family: "Hanken Grotesk";
+                                        font-size: 12px;
+                                    }
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            width: 160px;
+                            spacing: 6px;
+                            Text { text: "帧率"; color: #9a9aa0; font-size: 11px; height: 16px; }
+                            Rectangle {
+                                height: 34px;
+                                border-radius: 7px;
+                                background: #26262b;
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    Text {
+                                        text: "30 fps";
+                                        color: #e8e8ea;
+                                        font-family: "Hanken Grotesk";
+                                        font-size: 12px;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Rectangle {
+                            height: 32px;
+                            border-radius: 7px;
+                            background: #2b2b2e;
+                            Text {
+                                text: "16:9";
+                                color: #cbf53f;
+                                font-family: "Hanken Grotesk";
+                                font-size: 11px;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            height: 32px;
+                            border-radius: 7px;
+                            background: #26262b;
+                            Text {
+                                text: "9:16";
+                                color: #9a9aa0;
+                                font-family: "Hanken Grotesk";
+                                font-size: 11px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            height: 32px;
+                            border-radius: 7px;
+                            background: #26262b;
+                            Text {
+                                text: "1:1";
+                                color: #9a9aa0;
+                                font-family: "Hanken Grotesk";
+                                font-size: 11px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            height: 32px;
+                            border-radius: 7px;
+                            background: #26262b;
+                            Text {
+                                text: "4:5";
+                                color: #9a9aa0;
+                                font-family: "Hanken Grotesk";
+                                font-size: 11px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 1px; background: #2b2b2e; }
+
+                    Text {
+                        text: "字体：Hanken Grotesk 5 字重 + 系统中文字体回退";
+                        color: #9a9aa0;
+                        font-size: 11px;
+                        height: 18px;
+                    }
+
+                    // 五个字重的拉丁文
+                    HorizontalLayout {
+                        spacing: 16px;
+                        Text { text: "Regular"; color: #e8e8ea; font-family: "Hanken Grotesk"; font-size: 13px; font-weight: 400; }
+                        Text { text: "Medium"; color: #e8e8ea; font-family: "Hanken Grotesk"; font-size: 13px; font-weight: 500; }
+                        Text { text: "SemiBold"; color: #e8e8ea; font-family: "Hanken Grotesk"; font-size: 13px; font-weight: 600; }
+                        Text { text: "Bold"; color: #e8e8ea; font-family: "Hanken Grotesk"; font-size: 13px; font-weight: 700; }
+                        Text { text: "Italic"; color: #e8e8ea; font-family: "Hanken Grotesk"; font-size: 13px; font-italic: true; }
+                    }
+
+                    Rectangle { vertical-stretch: 1; background: transparent; }
+
+                    // 进度与状态
+                    Rectangle {
+                        height: 6px;
+                        border-radius: 3px;
+                        background: #26262b;
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * progress;
+                            height: 6px;
+                            border-radius: 3px;
+                            background: #cbf53f;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text {
+                            text: "渲染帧 \{frames} · \{clock}";
+                            color: #77777d;
+                            font-family: "Hanken Grotesk";
+                            font-size: 10px;
+                            height: 16px;
+                        }
+                        Text {
+                            text: "软件渲染 · CPU 光栅化 · RGBA8888";
+                            color: #77777d;
+                            font-size: 10px;
+                            height: 16px;
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── 底部 34 ────────────────────────────────────────────────
+        Rectangle {
+            height: 34px;
+            background: #161619;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                alignment: space-between;
+                Text {
+                    text: info;
+                    color: #77777d;
+                    font-family: "Hanken Grotesk";
+                    font-size: 10px;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: "\{perf} · 软件渲染 · RGBA8888";
+                    color: #77777d;
+                    font-family: "Hanken Grotesk";
+                    font-size: 10px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
