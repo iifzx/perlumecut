@@ -69,7 +69,7 @@ export class SystemMediaSession {
       const metadata: avSession.AVMetadata = {
         assetId: 'concat-preview',
         title: snapshot.title,
-        artist: 'ConcutHarmony',
+        artist: 'PerlumeCut',
         duration: snapshot.durationMs
       }
       try {
@@ -136,7 +136,7 @@ export class SystemMediaSession {
     }
     this.creating = true
     try {
-      const session = await avSession.createAVSession(this.context, 'ConcutHarmony', 'video')
+      const session = await avSession.createAVSession(this.context, 'PerlumeCut', 'video')
       this.register(session)
       const info: wantAgent.WantAgentInfo = {
         wants: [{

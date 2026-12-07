@@ -516,13 +516,14 @@ struct UiProbe {
   private syncSystemLocale(): void {
     let locale = ''
     try {
-      locale = i18n.System.getSystemLocale()
+      locale = i18n.System.getSystemLocaleInstance().toString()
     } catch (err) {
       hilog.error(0x0000, 'uiProbe', '%{public}s', `system locale read failed: ${String(err)}`)
     }
     if (locale.length === 0) {
       try {
-        locale = (getContext(this) as common.UIAbilityContext).config.locale
+        const configLocale = (getContext(this) as common.UIAbilityContext).config.locale
+        locale = configLocale === undefined ? '' : configLocale.toString()
       } catch (err) {
         hilog.error(0x0000, 'uiProbe', '%{public}s', `config locale read failed: ${String(err)}`)
       }
@@ -2347,7 +2348,7 @@ struct UiProbe {
     }
     hilog.info(0x0000, 'uiProbe', '%{public}s', attached)
 
-    this.probeText = 'official concat ui'
+    this.probeText = 'official PerlumeCut ui'
     // 触摸与 IME 光标按真实 density 换算，与内部光栅化比例无关。
     hilog.info(0x0000, 'uiProbe', '%{public}s', concatOhos.uiSetSurfaceScale(this.uiScale))
     this.syncSystemDark()

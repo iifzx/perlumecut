@@ -13,7 +13,7 @@ struct RecentProjectsCard {
   @LocalStorageProp('muted') muted: string = '#9A9A9E';
   @LocalStorageProp('accent') accent: string = '#CBF53F';
   @LocalStorageProp('divider') divider: string = '#33FFFFFF';
-  @LocalStorageProp('heading') heading: string = 'ConcutHarmony';
+  @LocalStorageProp('heading') heading: string = 'PerlumeCut';
   @LocalStorageProp('subheading') subheading: string = '最近工程';
   @LocalStorageProp('empty') empty: string = '还没有工程';
   @LocalStorageProp('emptyHint') emptyHint: string = '打开应用新建一个';

@@ -501,7 +501,7 @@ struct Player {
     this.projectEditing = false
     const context = getContext(this) as Context
     const work = `${context.cacheDir}/pack-work`
-    const zip = `${context.cacheDir}/concutharmony-project.zip`
+    const zip = `${context.cacheDir}/perlumecut-project.zip`
     try {
       const root = this.parseProject(source)
       if (fs.accessSync(work)) {
@@ -543,7 +543,7 @@ struct Player {
       const zipBytes = fs.statSync(zip).size
       const documentPicker = new picker.DocumentViewPicker(context)
       const uris = await documentPicker.save({
-        newFileNames: ['concutharmony-project.zip'],
+        newFileNames: ['perlumecut-project.zip'],
         fileSuffixChoices: ['工程包|.zip'],
       })
       if (uris.length === 0) {
@@ -675,7 +675,7 @@ struct Player {
       const context = getContext(this) as Context
       const documentPicker = new picker.DocumentViewPicker(context)
       const uris = await documentPicker.save({
-        newFileNames: ['concutharmony-project.json'],
+        newFileNames: ['perlumecut-project.json'],
         fileSuffixChoices: ['工程 JSON|.json'],
       })
       if (uris.length === 0) {
@@ -773,7 +773,7 @@ struct Player {
       const context = getContext(this) as Context
       const documentPicker = new picker.DocumentViewPicker(context)
       const uris = await documentPicker.save({
-        newFileNames: ['concutharmony-project.mp4'],
+        newFileNames: ['perlumecut-project.mp4'],
         fileSuffixChoices: ['视频|.mp4'],
       })
       if (uris.length === 0) {
