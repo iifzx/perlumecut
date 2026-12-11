@@ -8,6 +8,7 @@
     <a href="#screenshots">Screenshots</a> ·
     <a href="#architecture">Architecture</a> ·
     <a href="#building-from-source">Build</a> ·
+    <a href="#models">Models</a> ·
     <a href="docs/README.md">Porting log</a> ·
     <a href="docs/FAQ.md">FAQ</a> ·
     <a href="CONTRIBUTING.md">Contributing</a>
@@ -31,7 +32,7 @@
 ## Why PerlumeCut
 
 - **The whole workflow, no desktop detour**: multi-track timeline, captions, grading, transitions, masks, picture-in-picture and export all happen on the tablet.
-- **Local first**: media, projects and captions never leave the device. No account, ads, analytics or crash reporting; the network is used only to download models or check the version.
+- **Local first**: media, projects and captions never leave the device. No account, ads, analytics or crash reporting; the network is used only when you import a model or check the version.
 - **Native HarmonyOS, not a web wrapper**: an ArkUI shell handles system capabilities, the Rust engine renders the Slint UI and composites, `OH_AVCodec` handles hardware codecs, and tablet orientation, status bar and cutout insets follow platform conventions.
 
 ## Download
@@ -46,6 +47,16 @@ Updates are handled by the store. This repository contains the HarmonyOS port an
 behind that release, licensed under AGPL-3.0-or-later; the snapshot is tag
 [`v1.0.0`](https://github.com/iifzx/perlumecut/releases/tag/v1.0.0).
 
+## Models
+
+Models are not bundled and no download source is preset. Upstream links, sizes, SHA-256 values
+and install notes for speech recognition, cutout, upscaling, stem separation and Studio voice are
+collected in [Model downloads](docs/MODELS.md) (Chinese).
+
+In 1.0.0 only speech-recognition models have an in-app import row (“download from this address” /
+“choose a downloaded model file”); the other models have no import UI. See the availability table
+at the top of that page.
+
 ## Features
 
 - **Multi-track timeline**: separate video, audio, text and sticker tracks; snapping, ripple delete, speed curves, keyframes, frame-accurate stepping.
@@ -53,7 +64,7 @@ behind that release, licensed under AGPL-3.0-or-later; the snapshot is tag
 - **Text and sound**: title presets, caption styles, on-device Whisper speech recognition, vocal separation, upscaling, voiceover recording, system TTS.
 - **Export**: 1080p / 4K, H.264 / HEVC, adjustable bitrate and frame rate; hardware encode/decode, 4K / HDR decode with tone mapping.
 - **Native HarmonyOS**: ArkUI shell, immersive glass materials, system status bar and Live View, system file and photo pickers.
-- **Local first**: no account, ads, analytics or crash reporting; models are downloaded on demand.
+- **Local first**: no account, ads, analytics or crash reporting; models are imported on demand.
 - **26 UI languages**: follows the system locale, with a manual override in Settings.
 
 ## Screenshots
@@ -127,13 +138,14 @@ engine on device in `docs/04`, hardware codecs in `docs/06`. If you get stuck, c
 | OS | HarmonyOS 6.0.0 or later |
 | Distribution | AppGallery only; no signed package in this repository |
 | Size | The install is a few hundred MB (engine, FFmpeg, fonts, runtimes) |
-| Models | Speech, separation and upscaling models download on demand; first use needs a network |
+| Models | Not bundled and no download source is preset; upstream links are in [Model downloads](docs/MODELS.md). 1.0.0 only has an import row for speech-recognition models |
 | Cloud | No account, sync or collaboration; projects stay on the device |
 
 ## Documentation
 
 - [Porting log index](docs/README.md): 156 entries from architecture evaluation to release, with on-device data and pitfalls.
 - [FAQ](docs/FAQ.md): devices, installation, models, export, building and licensing.
+- [Model downloads](docs/MODELS.md): upstream links, sizes, SHA-256 and install notes for speech, cutout, upscaling, separation and Studio voice (Chinese).
 - [Keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md): defaults for an external keyboard and how to rebind.
 - [Signing and distribution](docs/SIGNING.md): AppGallery, DevEco signing, files never to commit.
 - [Translating](TRANSLATING.md): locale format, adding a language, checks.

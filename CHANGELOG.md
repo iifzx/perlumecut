@@ -2,6 +2,13 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [未发布]
+
+### 文档
+
+- 新增[模型下载](docs/MODELS.md)清单：Whisper、抠像、增强、人声分离与 Studio voice 的官方上游链接、大小、SHA-256、许可证与安装方式。
+- 修正 README、FAQ 与 NOTICE 中关于模型下载来源的旧说法：1.0.0 不内置模型，也不预置下载源。
+
 ## [1.0.0] - 2026-12-11
 
 首个公开版本，华为应用市场（AppGallery）上架，`com.perlumecut.editor`，versionCode 1000201。

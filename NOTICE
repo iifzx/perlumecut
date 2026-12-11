@@ -49,16 +49,17 @@ AGPL-3.0-or-later 发布。完整许可证文本见同目录 LICENSE。
    依华为开发者协议使用，不随本包再分发。
 
 ================================================================================
-模型（运行时由用户下载，不随安装包分发）
+模型（运行时由用户提供，不随安装包分发）
 
 - Whisper ggml tiny/base/small（OpenAI 权重 MIT，ggml 转换见 whisper.cpp）
-- Chatterbox Turbo ONNX（Resemble AI；上游仓库 resemble-ai/chatterbox 为 MIT，
-  HF 模型卡未单列许可，按上游 MIT 处理；含 PerTh 隐水印）
+- Chatterbox Turbo ONNX（Resemble AI；上游仓库与 HF 模型卡均标注 MIT；
+  上游 Python 推理带 PerTh 隐水印，本应用的 ONNX 路径不添加水印）
 - RobustVideoMatting rvm_mobilenetv3_fp32（GPL-3.0，上游 README「Code is re-released under GPL-3.0 license」）
 - ISNet general use（Apache-2.0）
 - SlimSAM 77 uniform（Apache-2.0）
 - Real-ESRGAN general x4v3（BSD-3-Clause）
 - Spleeter 2stems fp16（MIT）
 
-模型由应用在用户操作下从 github.com / huggingface.co / hf-mirror.com 或用户自填地址下载，
-存放于应用沙箱，不上传、不转售。
+模型不随安装包分发，也不预置下载源。仅在用户粘贴地址、选择本地文件，或由开发者按目录
+放入应用沙箱后，应用才会使用这些文件；模型不上传、不转售。官方上游链接、大小与校验值见
+docs/MODELS.md。本仓库不托管模型权重。
