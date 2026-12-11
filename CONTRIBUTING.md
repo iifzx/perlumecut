@@ -20,6 +20,7 @@ Rust 1.93 + `aarch64-unknown-linux-ohos`、OHOS NDK、FFmpeg 与 whisper.cpp 的
 ## 提交前自查
 
 - Rust 侧跑过 `cargo fmt`（在 `port/engine/` 下）；Slint 与 ArkTS 保持现有缩进与命名。
+- 跑过 `python scripts/check_locales.py` 与 `python scripts/check_repo.py`；CI 会重复这两项检查。
 - 触摸、布局、输入法、窗口避让相关的改动要在真机上过一遍，不接受只看截图。
 - 改了界面文案就补语言包：至少 `zh-Hans.json` 与 `en.json`，其余 24 种可以后补，缺失会回落英文。
 - 不要提交：`port/testdata/`、`**/rawfile/` 的测试视频与模型、`projects/prebuilt/` 的 `.so`、
