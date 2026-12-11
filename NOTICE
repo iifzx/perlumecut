@@ -62,4 +62,6 @@ AGPL-3.0-or-later 发布。完整许可证文本见同目录 LICENSE。
 
 模型不随安装包分发，也不预置下载源。仅在用户粘贴地址、选择本地文件，或由开发者按目录
 放入应用沙箱后，应用才会使用这些文件；模型不上传、不转售。官方上游链接、大小与校验值见
-docs/MODELS.md。本仓库只在 whisper-models-v1 Release 托管 Whisper 的 6 个文件；其余模型不托管。
+docs/MODELS.md。本仓库只在 whisper-models-v1 Release
+（https://github.com/iifzx/perlumecut/releases/tag/whisper-models-v1）托管 Whisper 的 6 个文件；
+其余模型不托管。
