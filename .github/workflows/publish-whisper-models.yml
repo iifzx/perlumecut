@@ -1,0 +1,51 @@
+name: publish whisper models
+
+# Manual only: fills the `whisper-models-v1` GitHub release with the six
+# Whisper ggml files, so people who cannot reach Hugging Face have a GitHub
+# download source to paste into the app's model import field.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-whisper-models
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1"
+          mkdir -p models
+          cat > models/SHA256SUMS <<'EOF'
+          921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f  models/ggml-tiny.en.bin
+          be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21  models/ggml-tiny.bin
+          a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002  models/ggml-base.en.bin
+          60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe  models/ggml-base.bin
+          c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d  models/ggml-small.en.bin
+          1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b  models/ggml-small.bin
+          EOF
+          while read -r _ file; do
+            curl --fail --location --retry 5 --retry-delay 5 \
+              --output "$file" "$base/${file##*/}"
+          done < models/SHA256SUMS
+          sha256sum --check models/SHA256SUMS
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view whisper-models-v1 >/dev/null
+          gh release upload whisper-models-v1 models/ggml-*.bin --clobber
