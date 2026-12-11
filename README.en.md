@@ -1,27 +1,48 @@
-# PerlumeCut
+<div align="center">
+  <img src="AppIcon/PerlumeCut-AppIcon-store-1024.png" width="100" alt="PerlumeCut" />
+  <h1>PerlumeCut</h1>
+  <p><b>A native video editor for HarmonyOS tablets.</b><br />Multi-track timeline, captions, color grading, effects and 4K export — all done on the device.</p>
+  <p>
+    <a href="https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor">AppGallery</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#screenshots">Screenshots</a> ·
+    <a href="#architecture">Architecture</a> ·
+    <a href="#building-from-source">Build</a> ·
+    <a href="docs/README.md">Porting log</a> ·
+    <a href="docs/FAQ.md">FAQ</a> ·
+    <a href="CONTRIBUTING.md">Contributing</a>
+  </p>
+  <p>
+    <img src="https://img.shields.io/badge/AppGallery-1.0.0-CF0A2C" alt="AppGallery" />
+    <img src="https://img.shields.io/github/v/release/iifzx/perlumecut?label=release" alt="Release" />
+    <img src="https://img.shields.io/github/stars/iifzx/perlumecut?style=flat" alt="Stars" />
+    <img src="https://img.shields.io/github/issues/iifzx/perlumecut" alt="Issues" />
+    <img src="https://img.shields.io/badge/HarmonyOS-6.0%2B-2E7D32" alt="HarmonyOS" />
+    <img src="https://img.shields.io/github/license/iifzx/perlumecut" alt="License" />
+  </p>
+  <p><a href="README.md">简体中文</a> · English</p>
+</div>
 
-**A native video editor for HarmonyOS tablets.** Multi-track timeline, captions, color grading,
-effects and 4K export — all done on the device.
-
-![AppGallery](https://img.shields.io/badge/AppGallery-1.0.0-CF0A2C)
-![HarmonyOS](https://img.shields.io/badge/HarmonyOS-6.0%2B-2E7D32)
-![Rust](https://img.shields.io/badge/Rust-2024-DEA584?logo=rust&logoColor=white)
-![Slint](https://img.shields.io/badge/UI-Slint%201.18-6E4AFF)
-![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-3DA639)
-
-[简体中文](README.md) · English
+> **Status**: 1.0.0 is live (2026-12-11) and maintained. HarmonyOS 6.0+ tablets.
 
 ![PerlumeCut 1.0.0](docs/screenshots/00-hero.webp)
+
+## Why PerlumeCut
+
+- **The whole workflow, no desktop detour**: multi-track timeline, captions, grading, transitions, masks, picture-in-picture and export all happen on the tablet.
+- **Local first**: media, projects and captions never leave the device. No account, ads, analytics or crash reporting; the network is used only to download models or check the version.
+- **Native HarmonyOS, not a web wrapper**: an ArkUI shell handles system capabilities, the Rust engine renders the Slint UI and composites, `OH_AVCodec` handles hardware codecs, and tablet orientation, status bar and cutout insets follow platform conventions.
 
 ## Download
 
 PerlumeCut 1.0.0 is available on **Huawei AppGallery** (package `com.perlumecut.editor`,
-HarmonyOS 6.0+ tablets). Search for “PerlumeCut” in AppGallery to install, or open the
-[store page](https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor) directly;
-updates are handled by the store.
+HarmonyOS 6.0+ tablets).
 
-This repository contains the HarmonyOS port and build project behind that release, licensed
-under AGPL-3.0-or-later. The store build corresponds to tag
+- [Open the AppGallery page](https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor)
+- Or search for “PerlumeCut” in AppGallery on the tablet
+
+Updates are handled by the store. This repository contains the HarmonyOS port and build project
+behind that release, licensed under AGPL-3.0-or-later; the snapshot is tag
 [`v1.0.0`](https://github.com/iifzx/perlumecut/releases/tag/v1.0.0).
 
 ## Features
@@ -31,7 +52,10 @@ under AGPL-3.0-or-later. The store build corresponds to tag
 - **Text and sound**: title presets, caption styles, on-device Whisper speech recognition, vocal separation, upscaling, voiceover recording, system TTS.
 - **Export**: 1080p / 4K, H.264 / HEVC, adjustable bitrate and frame rate; hardware encode/decode, 4K / HDR decode with tone mapping.
 - **Native HarmonyOS**: ArkUI shell, immersive glass materials, system status bar and Live View, system file and photo pickers.
-- **Local first**: no account, ads, analytics or crash reporting; network is used only to download models or check the version.
+- **Local first**: no account, ads, analytics or crash reporting; models are downloaded on demand.
+- **26 UI languages**: follows the system locale, with a manual override in Settings.
+
+## Screenshots
 
 | Home | Editor |
 | --- | --- |
@@ -59,8 +83,6 @@ Rust engine
 ├─ whisper.cpp          on-device speech recognition
 └─ ONNX Runtime         vocal separation, matting, upscaling
 ```
-
-The UI ships with 26 languages, follows the system locale, and can be overridden in Settings.
 
 ## Repository layout
 
@@ -92,19 +114,27 @@ or fill in your own certificate, profile and `.p12`. Never commit `.p12`, `.cer`
 machine-specific signing config (`.gitignore` already covers them).
 
 The details and pitfalls are in `docs/` (Chinese): toolchain in `docs/02`, FFmpeg in `docs/03`,
-engine on device in `docs/04`, hardware codecs in `docs/06`.
+engine on device in `docs/04`, hardware codecs in `docs/06`. If you get stuck, check the
+[FAQ](docs/FAQ.md) and [SUPPORT](SUPPORT.md).
 
-## Not in the repository
+## Known limitations
 
-Only source is kept here. These are rebuilt or supplied locally:
-
-| Missing | How to provide it |
+| Limitation | Detail |
 | --- | --- |
-| `concat-upstream/` (upstream Concat tree) | Clone the upstream repo to the repository root as `concat-upstream`; `[patch.crates-io]` in `port/engine/Cargo.toml` points at its `src/patches/` |
-| `port/vendor/ffmpeg/` (OHOS FFmpeg prefix, ~190 MB) | Run `port/tools/ffmpeg-ohos.sh`; output goes to `port/vendor/ffmpeg/aarch64-linux-ohos`, point `FFMPEG_DIR` at it |
-| `port/vendor/whisper/` (whisper.cpp source and static libs) | Put whisper.cpp under `port/vendor/whisper/whisper.cpp`, then run `port/tools/build-whisper-ohos.sh` |
-| `projects/prebuilt/` (`libconcat_harmony.so`, `libconcat_ohos.so`, `ort/`) | Build from the Rust workspace; CMake copies them into the package |
-| Test videos and onnx models under `port/testdata/` and `**/rawfile/` | Large test assets, unrelated to the source; use your own media |
+| Devices | Tablet only for now; phone and desktop layouts are not adapted |
+| OS | HarmonyOS 6.0.0 or later |
+| Distribution | AppGallery only; no signed package in this repository |
+| Size | The install is a few hundred MB (engine, FFmpeg, fonts, runtimes) |
+| Models | Speech, separation and upscaling models download on demand; first use needs a network |
+| Cloud | No account, sync or collaboration; projects stay on the device |
+
+## Documentation
+
+- [Porting log index](docs/README.md): 156 entries from architecture evaluation to release, with on-device data and pitfalls.
+- [FAQ](docs/FAQ.md): devices, installation, models, export, building and licensing.
+- [Contributing](CONTRIBUTING.md): code layout, commit conventions, files not to commit.
+- [Security](SECURITY.md): vulnerability reporting and supported versions.
+- [Support](SUPPORT.md): what to read first, where to ask, what to include.
 
 ## Privacy
 
@@ -127,4 +157,16 @@ tag `v1.0.0`.
 
 Please open an [issue](https://github.com/iifzx/perlumecut/issues) for bugs and ideas, and read
 [CONTRIBUTING.md](CONTRIBUTING.md) before sending code. Report security issues privately as
-described in [SECURITY.md](SECURITY.md).
+described in [SECURITY.md](SECURITY.md). The
+[good first issue](https://github.com/iifzx/perlumecut/labels/good%20first%20issue) label is a good
+place to start.
+
+If PerlumeCut is useful to you, a **star** helps more people find it.
+
+## Acknowledgements
+
+PerlumeCut stands on [Concat](https://github.com/jub0t/Concat) (Jareer Abdullah and contributors),
+[Slint](https://github.com/slint-ui/slint), [FFmpeg](https://ffmpeg.org/),
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp),
+[ONNX Runtime](https://github.com/microsoft/onnxruntime), [OpenCC](https://github.com/BYVoid/OpenCC)
+and the HarmonyOS SDK. See [NOTICE](NOTICE) for the full list and versions.

@@ -1,0 +1,14 @@
+# 默认负责人
+* @iifzx
+
+# 引擎与鸿蒙移植层
+/port/engine/ @iifzx
+/port/hap-integration/ @iifzx
+/port/tools/ @iifzx
+
+# DevEco 工程与打包
+/projects/ @iifzx
+
+# 文档、社区与 CI
+/docs/ @iifzx
+/.github/ @iifzx

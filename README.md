@@ -1,25 +1,48 @@
-# PerlumeCut
+<div align="center">
+  <img src="AppIcon/PerlumeCut-AppIcon-store-1024.png" width="100" alt="PerlumeCut" />
+  <h1>PerlumeCut</h1>
+  <p><b>鸿蒙平板上的原生视频剪辑器。</b><br />多轨时间线、字幕、调色、特效与 4K 导出，全部在这台设备上完成。</p>
+  <p>
+    <a href="https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor">应用市场</a> ·
+    <a href="#功能">功能</a> ·
+    <a href="#界面">界面</a> ·
+    <a href="#架构">架构</a> ·
+    <a href="#从源码构建">构建</a> ·
+    <a href="docs/README.md">移植日志</a> ·
+    <a href="docs/FAQ.md">FAQ</a> ·
+    <a href="CONTRIBUTING.md">参与</a>
+  </p>
+  <p>
+    <img src="https://img.shields.io/badge/AppGallery-1.0.0-CF0A2C" alt="AppGallery" />
+    <img src="https://img.shields.io/github/v/release/iifzx/perlumecut?label=release" alt="Release" />
+    <img src="https://img.shields.io/github/stars/iifzx/perlumecut?style=flat" alt="Stars" />
+    <img src="https://img.shields.io/github/issues/iifzx/perlumecut" alt="Issues" />
+    <img src="https://img.shields.io/badge/HarmonyOS-6.0%2B-2E7D32" alt="HarmonyOS" />
+    <img src="https://img.shields.io/github/license/iifzx/perlumecut" alt="License" />
+  </p>
+  <p><a href="README.en.md">English</a> · 简体中文</p>
+</div>
 
-**鸿蒙平板上的原生视频剪辑器。** 多轨时间线、字幕、调色、特效与 4K 导出，全部在这台设备上完成。
-
-![AppGallery](https://img.shields.io/badge/AppGallery-1.0.0-CF0A2C)
-![HarmonyOS](https://img.shields.io/badge/HarmonyOS-6.0%2B-2E7D32)
-![Rust](https://img.shields.io/badge/Rust-2024-DEA584?logo=rust&logoColor=white)
-![Slint](https://img.shields.io/badge/UI-Slint%201.18-6E4AFF)
-![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-3DA639)
-
-[简体中文](README.md) · [English](README.en.md)
+> **状态**：1.0.0 已上架（2026-12-11），维护中。支持 HarmonyOS 6.0 及以上的平板。
 
 ![PerlumeCut 1.0.0](docs/screenshots/00-hero.webp)
+
+## 为什么是 PerlumeCut
+
+- **完整工作流，不转场到电脑**：多轨时间线、字幕、调色、转场、蒙版、画中画与导出都在平板上完成，工程不用来回导出。
+- **本地优先**：素材、工程、字幕不上传；没有账号、广告、埋点和崩溃上报。只有下载模型或查看版本时才会联网。
+- **原生鸿蒙，不是套壳**：ArkUI 外壳负责系统能力，Rust 引擎跑 Slint 界面与合成，编码解码走 `OH_AVCodec`，平板横屏、状态栏与刘海避让都按系统规范处理。
 
 ## 下载
 
 PerlumeCut 1.0.0 已在**华为应用市场（AppGallery）**上架，包名 `com.perlumecut.editor`，
-支持 HarmonyOS 6.0 及以上的平板。在应用市场搜索「PerlumeCut」即可安装，或直接打开
-[应用市场详情页](https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor)；更新由应用市场负责。
+支持 HarmonyOS 6.0 及以上的平板。
 
-本仓库是与商店版本对应的鸿蒙移植源码与构建工程，按 AGPL-3.0-or-later 发布。发布快照见 tag
-[`v1.0.0`](https://github.com/iifzx/perlumecut/releases/tag/v1.0.0)。
+- [打开应用市场详情页](https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor)
+- 或在平板的应用市场里搜索「PerlumeCut」
+
+更新由应用市场负责。本仓库是与商店版本对应的鸿蒙移植源码与构建工程，按 AGPL-3.0-or-later
+发布，发布快照见 tag [`v1.0.0`](https://github.com/iifzx/perlumecut/releases/tag/v1.0.0)。
 
 ## 功能
 
@@ -28,7 +51,10 @@ PerlumeCut 1.0.0 已在**华为应用市场（AppGallery）**上架，包名 `co
 - **文字与声音**：标题模板、字幕样式、Whisper 本地语音识别、人声分离、画质增强、旁白录制、系统 TTS。
 - **导出**：1080p / 4K，H.264 / HEVC，码率与帧率可调；硬件编解码，4K / HDR 解码与色调映射。
 - **原生鸿蒙**：ArkUI 外壳、沉浸光效材质、系统状态栏与实况窗、系统文件与相册选择器。
-- **本地优先**：无账号、无广告、无埋点、无崩溃上报；只有下载模型或查看版本时才会联网。
+- **本地优先**：无账号、无广告、无埋点、无崩溃上报；模型按需下载。
+- **26 种界面语言**：跟随系统语言，也可在设置里手选。
+
+## 界面
 
 | 首页 | 编辑器 |
 | --- | --- |
@@ -55,8 +81,6 @@ Rust 引擎
 ├─ whisper.cpp        本地语音识别字幕
 └─ ONNX Runtime       人声分离、抠像、画质增强
 ```
-
-界面支持 26 种语言，跟随系统语言，也可在设置里手选。
 
 ## 仓库结构
 
@@ -87,18 +111,26 @@ OHOS NDK（脚本默认 `D:/ohos-ndk`）、Git Bash、CMake + Ninja。
 `.p12`、`.cer`、`.p7b` 和本机写回的签名配置都不要提交（`.gitignore` 已排除）。
 
 细节与坑位都在 `docs/`：工具链见 `docs/02`，FFmpeg 见 `docs/03`，引擎上机见 `docs/04`，硬编解码见 `docs/06`。
+构建或签名卡住时，先看 [FAQ](docs/FAQ.md) 与 [SUPPORT](SUPPORT.md)。
 
-## 仓库里没有的东西
+## 已知限制
 
-源码仓库只放源码。下面这些按需重新生成或自行准备：
-
-| 缺什么 | 怎么补 |
+| 限制 | 说明 |
 | --- | --- |
-| `concat-upstream/`（上游 Concat 源码树） | 把上游仓库克隆到仓库根、目录名用 `concat-upstream`：`port/engine/Cargo.toml` 的 `[patch.crates-io]` 直接引用它的 `src/patches/`（wgpu-hal、fontique、cpal 等），路径必须对得上 |
-| `port/vendor/ffmpeg/`（OHOS 交叉构建的 FFmpeg prefix，约 190 MB） | 跑 `port/tools/ffmpeg-ohos.sh`，产物默认落在 `port/vendor/ffmpeg/aarch64-linux-ohos`；构建时用 `FFMPEG_DIR` 指过去 |
-| `port/vendor/whisper/`（whisper.cpp 源码与静态库） | 把 whisper.cpp 源码放到 `port/vendor/whisper/whisper.cpp`，再跑 `port/tools/build-whisper-ohos.sh` |
-| `projects/prebuilt/`（`libconcat_harmony.so`、`libconcat_ohos.so`、`ort/`） | 由 Rust 工作区编出，见上节；CMake 会把它们拷进安装包 |
-| `port/testdata/`、`**/rawfile/` 里的测试视频与 onnx 模型 | 测试资产，体积大且与源码无关，用自备素材即可 |
+| 设备 | 目前只声明平板（tablet），手机与 PC 布局尚未适配 |
+| 系统 | HarmonyOS 6.0.0 及以上 |
+| 分发 | 只通过华为应用市场；仓库不提供签名安装包 |
+| 体积 | 安装包两百多 MB，包含引擎、FFmpeg、字体与运行时 |
+| 模型 | 语音识别、人声分离、画质增强模型按需下载，首次使用需联网 |
+| 云能力 | 没有账号、云同步与协作，工程只在本机 |
+
+## 文档
+
+- [移植日志索引](docs/README.md)：从架构评估到上架的 156 篇记录，含真机数据与踩坑。
+- [常见问题](docs/FAQ.md)：设备、安装、模型、导出、构建与许可证。
+- [参与指南](CONTRIBUTING.md)：代码结构、提交约定、不要提交的文件。
+- [安全说明](SECURITY.md)：漏洞报告方式与支持范围。
+- [获取帮助](SUPPORT.md)：提问前先看什么、在哪里问、需要附哪些信息。
 
 ## 隐私
 
@@ -118,3 +150,14 @@ LGPL-2.1-or-later 静态链接。第三方组件、版本与对应源码见 [NOT
 
 问题与建议请开 [Issue](https://github.com/iifzx/perlumecut/issues)；提交代码前请读
 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
+也欢迎先看 [good first issue](https://github.com/iifzx/perlumecut/labels/good%20first%20issue) 标签。
+
+如果 PerlumeCut 对你有用，点一个 **Star** 能让更多人看到它。
+
+## 致谢
+
+PerlumeCut 站在这些项目上：[Concat](https://github.com/jub0t/Concat)（Jareer Abdullah 与
+contributors）、[Slint](https://github.com/slint-ui/slint)、[FFmpeg](https://ffmpeg.org/)、
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp)、
+[ONNX Runtime](https://github.com/microsoft/onnxruntime)、[OpenCC](https://github.com/BYVoid/OpenCC)
+与 HarmonyOS SDK。完整清单与版本见 [NOTICE](NOTICE)。
