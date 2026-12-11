@@ -16,8 +16,9 @@ effects and 4K export — all done on the device.
 ## Download
 
 PerlumeCut 1.0.0 is available on **Huawei AppGallery** (package `com.perlumecut.editor`,
-HarmonyOS 6.0+ tablets). Search for “PerlumeCut” in AppGallery to install; updates are handled
-by the store.
+HarmonyOS 6.0+ tablets). Search for “PerlumeCut” in AppGallery to install, or open the
+[store page](https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor) directly;
+updates are handled by the store.
 
 This repository contains the HarmonyOS port and build project behind that release, licensed
 under AGPL-3.0-or-later. The store build corresponds to tag
