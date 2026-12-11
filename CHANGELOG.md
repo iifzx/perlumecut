@@ -7,6 +7,7 @@
 ### 文档
 
 - 新增[模型下载](docs/MODELS.md)清单：Whisper、抠像、增强、人声分离与 Studio voice 的官方上游链接、大小、SHA-256、许可证与安装方式。
+- 新增 `whisper-models-v1` Release：托管 Whisper 6 个 ggml 文件，提供可直接粘贴到应用导入框的 GitHub 直链；新增手动发布工作流，只发布模型资产，不参与应用构建。
 - 修正 README、FAQ、PRIVACY 与 NOTICE 中关于模型下载来源的旧说法：1.0.0 不内置模型，也不预置下载源。
 
 ## [1.0.0] - 2026-12-11

@@ -1,19 +1,22 @@
 # 模型下载与安装
 
 PerlumeCut 不把模型打进安装包，也不预置任何下载源。这份清单把项目用到的可选模型集中到一处：
-官方上游地址、文件大小、SHA-256、许可证和落盘位置。你可以把链接粘贴到应用的模型导入框，
-或在开发 / 调试时按目录摆放。
+GitHub 下载源、官方上游地址、文件大小、SHA-256、许可证和落盘位置。Whisper 的 6 个文件已经
+托管在本仓库的 Release 里，把直链粘贴到应用的模型导入框即可；其余模型没有应用内单文件入口，
+链接供开发 / 调试或后续版本使用。
 
 > [!IMPORTANT]
-> 本仓库**不托管模型权重**。下面的链接指向 GitHub Releases 或 Hugging Face 的固定 commit，
-> 不是 PerlumeCut 自己的镜像。链接在写入时逐条核对过；如果你的网络打不开，换网络或代理，
-> 或让能打开的人下载后把文件交给你。应用在下载 / 导入时会拒绝 SHA-256 与表中不一致的文件。
+> 本仓库只在 [`whisper-models-v1`](https://github.com/iifzx/perlumecut/releases/tag/whisper-models-v1)
+> Release 里托管 Whisper 的 6 个文件（约 1.33 GiB），不托管其他模型。Release 文件是上游固定
+> commit 的逐字节副本，SHA-256 与下表一致；应用在下载 / 导入时会校验。GitHub 下载会 302 到
+> `release-assets.githubusercontent.com`，下载器需要能跟随跳转。如果 GitHub 打不开，用下面的
+> Hugging Face 官方链接或 `hf-mirror.com` 镜像。
 
 ## 1.0.0 里哪些能直接用
 
 | 模型组 | 应用内入口 | 能否用这里的链接安装 |
 | --- | --- | --- |
-| 语音识别（Whisper） | 设置 → 离线语音识别模型 → 每行的“从这个地址下载” / “选择已下载的模型文件” | **可以**，这是 1.0.0 唯一完整的单文件模型导入入口 |
+| 语音识别（Whisper） | 设置 → 离线语音识别模型 → 每行的“从这个地址下载” / “选择已下载的模型文件” | **可以**，这是 1.0.0 唯一完整的单文件模型导入入口；GitHub Release 里就有 6 个文件 |
 | 抠像 / 画质增强 / 人声分离 | 没有独立的模型导入行；功能首次使用时会尝试取模型 | **不可以**。商店版既不预置下载源，也没有导入入口；链接供开发 / 调试构建或后续版本使用 |
 | Studio voice（Chatterbox） | 设置 → 语音 → 下载 | **不可以**。它是 9 个文件的多文件包，没有单文件导入入口 |
 
@@ -26,17 +29,21 @@ PerlumeCut 不把模型打进安装包，也不预置任何下载源。这份清
 [`ggerganov/whisper.cpp`](https://github.com/ggerganov/whisper.cpp) 的官方 ggml 转换，
 上游固定 commit 为 `5359861c739e955e79d9a303bcbc70fb988958b1`。
 
-| 应用内名称 | 文件 | 大小（字节） | 许可证 | 下载 |
+| 应用内名称 | 文件 | 大小（字节） | 许可证 | 下载源 |
 | --- | --- | ---: | --- | --- |
-| Tiny (English) | `ggml-tiny.en.bin` | 77,704,715 | MIT | [下载](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.en.bin) |
-| Tiny (Multilingual) | `ggml-tiny.bin` | 77,691,713 | MIT | [下载](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin) |
-| Base (English) | `ggml-base.en.bin` | 147,964,211 | MIT | [下载](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin) |
-| Base (Multilingual) | `ggml-base.bin` | 147,951,465 | MIT | [下载](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin) |
-| Small (English) | `ggml-small.en.bin` | 487,614,201 | MIT | [下载](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.en.bin) |
-| Small (Multilingual) | `ggml-small.bin` | 487,601,967 | MIT | [下载](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin) |
+| Tiny (English) | `ggml-tiny.en.bin` | 77,704,715 | MIT | [GitHub](https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-tiny.en.bin) · [HF](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.en.bin) |
+| Tiny (Multilingual) | `ggml-tiny.bin` | 77,691,713 | MIT | [GitHub](https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-tiny.bin) · [HF](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin) |
+| Base (English) | `ggml-base.en.bin` | 147,964,211 | MIT | [GitHub](https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-base.en.bin) · [HF](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin) |
+| Base (Multilingual) | `ggml-base.bin` | 147,951,465 | MIT | [GitHub](https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-base.bin) · [HF](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin) |
+| Small (English) | `ggml-small.en.bin` | 487,614,201 | MIT | [GitHub](https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-small.en.bin) · [HF](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.en.bin) |
+| Small (Multilingual) | `ggml-small.bin` | 487,601,967 | MIT | [GitHub](https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-small.bin) · [HF](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin) |
 
 推荐：中文选 **Base (Multilingual)**，想更准就选 **Small (Multilingual)**，但会更慢；
 只做英文草稿选 Tiny / Base 的 English 版本。
+
+> 上表的 HF 链接把 `https://huggingface.co` 换成 `https://hf-mirror.com` 就是同一文件的镜像，
+> 路径和 commit 不变。例如 Base (Multilingual)：
+> `https://hf-mirror.com/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin`。
 
 <details>
 <summary>SHA-256 校验值</summary>
@@ -54,14 +61,29 @@ PerlumeCut 不把模型打进安装包，也不预置任何下载源。这份清
 
 ### 在应用里导入
 
-1. 在平板浏览器里打开上面的“下载”，或把链接复制到应用里。
+1. 复制下面“GitHub 直链”里对应文件的一整行；也可以在表格里点 **GitHub**。
 2. 设置 → **离线语音识别模型**，找到对应的模型行。
 3. 点“导入”，粘贴链接，再点 **从这个地址下载**；也可以先把文件下载到设备，再点
    **选择已下载的模型文件**。
 4. 等校验完成，行上显示“模型已就绪”。
 
-文件最终位于 `<app data>/whisper-models/ggml-<id>.bin`。应用私有目录在普通文件管理器里
-不可见；正常使用请走上面的导入入口，不要手动搬文件。
+<details>
+<summary>复制到应用的 GitHub 直链（6 条）</summary>
+
+```text
+https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-tiny.en.bin
+https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-tiny.bin
+https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-base.en.bin
+https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-base.bin
+https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-small.en.bin
+https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-small.bin
+```
+
+</details>
+
+GitHub 链接超时的话，换成同一行的 **HF** 链接，或把 HF 域名换成 `hf-mirror.com`；应用只要求
+地址最终返回文件本身，不要求域名。文件最终位于 `<app data>/whisper-models/ggml-<id>.bin`。
+应用私有目录在普通文件管理器里不可见；正常使用请走上面的导入入口，不要手动搬文件。
 
 ## 抠像、画质增强与人声分离
 
@@ -80,6 +102,9 @@ PerlumeCut 不把模型打进安装包，也不预置任何下载源。这份清
 
 总计约 264.7 MiB。Spleeter 的文件是 sherpa-onnx 导出的 fp16 版本；上游 Spleeter 为 MIT，
 该 ONNX 转换仓库没有单独标注许可证，本仓库按上游 MIT 处理。
+
+> 上表 Hugging Face 的链接同样可以把 `huggingface.co` 换成 `hf-mirror.com`；GitHub Releases
+> 的 RVM / IS-Net 没有镜像。这 7 个文件不在 `whisper-models-v1` Release 里。
 
 <details>
 <summary>SHA-256 校验值</summary>
@@ -127,6 +152,9 @@ PerlumeCut 不把模型打进安装包，也不预置任何下载源。这份清
 | 条件解码器（权重） | `onnx/conditional_decoder_quantized.onnx_data` | `onnx/conditional_decoder_quantized.onnx_data` | 326,548,688 | [下载](https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX/resolve/d21799bd0354adb85e348b8a0442a8405110a2cf/onnx/conditional_decoder_quantized.onnx_data) |
 | 语音编码器（权重） | `onnx/speech_encoder_quantized.onnx_data` | `onnx/speech_encoder_quantized.onnx_data` | 354,676,576 | [下载](https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX/resolve/d21799bd0354adb85e348b8a0442a8405110a2cf/onnx/speech_encoder_quantized.onnx_data) |
 | 语言模型（权重） | `onnx/language_model_quantized.onnx_data` | `onnx/language_model_quantized.onnx_data` | 367,962,860 | [下载](https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX/resolve/d21799bd0354adb85e348b8a0442a8405110a2cf/onnx/language_model_quantized.onnx_data) |
+
+> 这 9 个文件不在 `whisper-models-v1` Release 里；上面的 Hugging Face 链接可以把
+> `huggingface.co` 换成 `hf-mirror.com`。
 
 <details>
 <summary>SHA-256 校验值</summary>
@@ -178,22 +206,34 @@ chatterbox-turbo-q8/
 
 输出的十六进制串应与上表完全一致（不区分大小写）。不一致就重新下载，不要继续导入。
 
-## 为什么不把权重放进仓库
+## 为什么只托管 Whisper
 
-- 全部加起来约 2.8 GB，其中 Chatterbox 一个包就约 1.05 GiB；放进 Git 历史或 Release
-  都会让克隆、备份和下载变重。
-- 这些权重来自不同项目和不同许可证（RVM 是 GPL-3.0），再分发需要逐项保留声明与来源；
-  直接链接到上游 pinned commit 更清楚。
-- 固定 commit 的链接不会随上游 `main` 漂移，SHA-256 又能保证字节一致，链接比镜像更稳。
+- 1.0.0 只有 Whisper 有“输入链接下载”的单文件入口；抠像 / 增强 / 分离没有导入行，Chatterbox
+  是 9 个文件的多文件包。把它们的权重放进 Release，商店版也无法通过输入链接安装。
+- Whisper 6 个文件约 1.33 GiB；全部 22 个约 2.8 GB，其中 Chatterbox 约 1.05 GiB。只托管
+  能在应用内直接使用的部分，下载源更轻。
+- Whisper 权重是 MIT，Release 里保留文件名、大小、SHA-256 和上游 commit；RVM 是 GPL-3.0，
+  Chatterbox 的再分发声明也更重，继续指向上游更清楚。
+- Release 是固定 commit 的逐字节副本，SHA-256 与源码表一致；GitHub 只是另一个下载源，
+  不改变应用“不预置下载源”的行为。
+
+## 维护下载源
+
+[`.github/workflows/publish-whisper-models.yml`](../.github/workflows/publish-whisper-models.yml)
+是手动触发的发布工作流：从固定 commit 下载 6 个文件，按上表校验 SHA-256，再上传到
+`whisper-models-v1`。它只发布模型资产，不参与应用构建。
+
+改模型表、文件名或哈希时，同步更新工作流里的 `SHA256SUMS`、本页和 [NOTICE](../NOTICE)。
 
 ## 链接失效或哈希不符
 
-- 先确认链接完整、没有在聊天软件里被截断；Hugging Face 的大文件会 302 到 CDN，下载器要能跟随跳转。
+- 先确认链接完整、没有在聊天软件里被截断；Hugging Face 和 GitHub Release 的大文件都会
+  302 到 CDN，下载器要能跟随跳转。
+- GitHub Release 链接 404 时，确认 tag 是 `whisper-models-v1`、文件名大小写一致；仍打不开就
+  换 HF 或 `hf-mirror.com`。
 - 404 时把模型名、链接和 HTTP 状态发到 [Issue](https://github.com/iifzx/perlumecut/issues)，
   不要用来源不明的“同名文件”替代；哈希对不上，应用会拒绝。
 - 本页的模型表来自源码，不是应用运行时读取的清单：
   - `port/engine/crates/concat-vision/src/models.rs`
   - `port/engine/crates/concat-speech/src/transcribe.rs`
   - `port/engine/crates/concat-speech/src/chatterbox.rs`
-
-改模型表时请同步更新本页和 [NOTICE](../NOTICE)。

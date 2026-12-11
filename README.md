@@ -48,8 +48,15 @@ PerlumeCut 1.0.0 已在 **华为应用市场（AppGallery）** 上架，包名 `
 
 ## 模型
 
-模型不随安装包分发，也不预置下载源。语音识别、抠像、画质增强、人声分离与 Studio voice 的
-官方上游链接、大小、SHA-256 和安装方式，统一放在 [模型下载](docs/MODELS.md)。
+模型不随安装包分发，也不预置下载源。Whisper 的 6 个文件可从本仓库的
+[`whisper-models-v1`](https://github.com/iifzx/perlumecut/releases/tag/whisper-models-v1) Release 直接下载，
+把直链粘贴到应用的模型导入框即可。例如中文推荐的 Base (Multilingual)：
+
+```text
+https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-base.bin
+```
+
+其余模型的上游链接、大小、SHA-256 和安装方式统一放在 [模型下载](docs/MODELS.md)。
 
 1.0.0 只有语音识别模型有“从这个地址下载 / 选择已下载的模型文件”的导入入口；其余模型
 没有应用内导入行，详见该页的“1.0.0 里哪些能直接用”。
@@ -132,14 +139,14 @@ OHOS NDK（脚本默认 `D:/ohos-ndk`）、Git Bash、CMake + Ninja。
 | 系统 | HarmonyOS 6.0.0 及以上 |
 | 分发 | 只通过华为应用市场；仓库不提供签名安装包 |
 | 体积 | 安装包两百多 MB，包含引擎、FFmpeg、字体与运行时 |
-| 模型 | 不随安装包分发，也不预置下载源；可选模型的官方链接见 [模型下载](docs/MODELS.md)，1.0.0 只有语音识别模型有导入入口 |
+| 模型 | 不随安装包分发，也不预置下载源；Whisper 6 个文件可从 [`whisper-models-v1`](https://github.com/iifzx/perlumecut/releases/tag/whisper-models-v1) 直接取，其余官方链接见 [模型下载](docs/MODELS.md)，1.0.0 只有语音识别模型有导入入口 |
 | 云能力 | 没有账号、云同步与协作，工程只在本机 |
 
 ## 文档
 
 - [移植日志索引](docs/README.md)：从架构评估到上架的 156 篇记录，含真机数据与踩坑。
 - [常见问题](docs/FAQ.md)：设备、安装、模型、导出、构建与许可证。
-- [模型下载](docs/MODELS.md)：语音识别、抠像、增强、人声分离与 Studio voice 的上游链接、大小、SHA-256 与安装方式。
+- [模型下载](docs/MODELS.md)：Whisper 的 GitHub 下载源与全部模型的上游链接、大小、SHA-256 与安装方式。
 - [键盘快捷键](docs/KEYBOARD_SHORTCUTS.md)：外接键盘的默认键位与改键方式。
 - [签名与分发](docs/SIGNING.md)：应用市场发布、DevEco 签名、不要提交的文件。
 - [翻译指南](TRANSLATING.md)：语言包结构、新增语言与检查脚本。

@@ -49,9 +49,17 @@ behind that release, licensed under AGPL-3.0-or-later; the snapshot is tag
 
 ## Models
 
-Models are not bundled and no download source is preset. Upstream links, sizes, SHA-256 values
-and install notes for speech recognition, cutout, upscaling, stem separation and Studio voice are
-collected in [Model downloads](docs/MODELS.md) (Chinese).
+Models are not bundled and no download source is preset. The six Whisper files are available from
+the [`whisper-models-v1`](https://github.com/iifzx/perlumecut/releases/tag/whisper-models-v1) release;
+paste a direct link into the app's model import field. For example, the recommended multilingual
+Base model:
+
+```text
+https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-base.bin
+```
+
+Upstream links, sizes, SHA-256 values and install notes for the other models are collected in
+[Model downloads](docs/MODELS.md) (Chinese).
 
 In 1.0.0 only speech-recognition models have an in-app import row (“download from this address” /
 “choose a downloaded model file”); the other models have no import UI. See the availability table
@@ -138,14 +146,14 @@ engine on device in `docs/04`, hardware codecs in `docs/06`. If you get stuck, c
 | OS | HarmonyOS 6.0.0 or later |
 | Distribution | AppGallery only; no signed package in this repository |
 | Size | The install is a few hundred MB (engine, FFmpeg, fonts, runtimes) |
-| Models | Not bundled and no download source is preset; upstream links are in [Model downloads](docs/MODELS.md). 1.0.0 only has an import row for speech-recognition models |
+| Models | Not bundled and no download source is preset; the six Whisper files are in the [`whisper-models-v1`](https://github.com/iifzx/perlumecut/releases/tag/whisper-models-v1) release, and upstream links are in [Model downloads](docs/MODELS.md). 1.0.0 only has an import row for speech-recognition models |
 | Cloud | No account, sync or collaboration; projects stay on the device |
 
 ## Documentation
 
 - [Porting log index](docs/README.md): 156 entries from architecture evaluation to release, with on-device data and pitfalls.
 - [FAQ](docs/FAQ.md): devices, installation, models, export, building and licensing.
-- [Model downloads](docs/MODELS.md): upstream links, sizes, SHA-256 and install notes for speech, cutout, upscaling, separation and Studio voice (Chinese).
+- [Model downloads](docs/MODELS.md): GitHub download source for Whisper plus upstream links, sizes, SHA-256 and install notes for all models (Chinese).
 - [Keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md): defaults for an external keyboard and how to rebind.
 - [Signing and distribution](docs/SIGNING.md): AppGallery, DevEco signing, files never to commit.
 - [Translating](TRANSLATING.md): locale format, adding a language, checks.

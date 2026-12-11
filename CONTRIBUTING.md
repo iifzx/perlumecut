@@ -27,8 +27,8 @@ Rust 1.93 + `aarch64-unknown-linux-ohos`、OHOS NDK、FFmpeg 与 whisper.cpp 的
 - 改了界面文案就补语言包：至少 `zh-Hans.json` 与 `en.json`，其余 24 种可以后补，缺失会回落英文；
   具体规则见 [TRANSLATING.md](TRANSLATING.md)。
 - 改了默认快捷键就同步更新 [docs/KEYBOARD_SHORTCUTS.md](docs/KEYBOARD_SHORTCUTS.md)。
-- 改了模型表（文件名、上游地址、大小、SHA-256、许可证）就同步更新 [docs/MODELS.md](docs/MODELS.md)
-  与 [NOTICE](NOTICE)。
+- 改了模型表（文件名、上游地址、大小、SHA-256、许可证）就同步更新 [docs/MODELS.md](docs/MODELS.md)、
+  `.github/workflows/publish-whisper-models.yml` 里的 `SHA256SUMS` 与 [NOTICE](NOTICE)。
 - 不要提交：`port/testdata/`、`**/rawfile/` 的测试视频与模型、`projects/prebuilt/` 的 `.so`、
   `projects/signature/`、任何 `.p12` / `.cer` / `.p7b` / 本机路径的签名配置。
 - 新增第三方代码、字体、图标、模型前先确认许可证，并同步更新 [NOTICE](NOTICE)。

@@ -3,7 +3,7 @@
 ## 先自己查
 
 1. [FAQ](docs/FAQ.md)：设备、安装、模型、导出、构建与许可证。
-2. [模型下载](docs/MODELS.md)：模型上游链接、校验值，以及 1.0.0 里哪些模型能导入。
+2. [模型下载](docs/MODELS.md)：Whisper 的 GitHub 下载源、模型上游链接、校验值，以及 1.0.0 里哪些模型能导入。
 3. [README](README.md#从源码构建)：依赖、构建步骤与签名。
 4. [签名与分发](docs/SIGNING.md)：DevEco 签名、应用市场发布、不要提交的文件。
 5. [docs/README.md](docs/README.md)：156 篇移植日志，按阶段编号；构建问题多在 `02`–`06`。
