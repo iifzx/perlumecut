@@ -35,7 +35,7 @@
 
 ## 下载
 
-PerlumeCut 1.0.0 已在**华为应用市场（AppGallery）**上架，包名 `com.perlumecut.editor`，
+PerlumeCut 1.0.0 已在 **华为应用市场（AppGallery）** 上架，包名 `com.perlumecut.editor`，
 支持 HarmonyOS 6.0 及以上的平板。
 
 - [打开应用市场详情页](https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor)
