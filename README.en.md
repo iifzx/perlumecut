@@ -156,7 +156,7 @@ engine on device in `docs/04`, hardware codecs in `docs/06`. If you get stuck, c
 ## Privacy
 
 Everything is edited on the device; media, projects and captions are never uploaded. The only
-permissions are network (model download / version check), microphone (voiceover) and background
+permissions are network (model import / version check), microphone (voiceover) and background
 tasks (export). See [PRIVACY.md](PRIVACY.md) (Chinese).
 
 ## License
