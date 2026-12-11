@@ -1647,7 +1647,7 @@ component EmptyProjects inherits Rectangle {
 // phone has no Shortcuts page in its Settings, so it has no line for one.
 global Links {
     out property <HomeLink> docs: {
-        name: "guides", glyph: Glyph.book, external: true,
+        name: "guides", glyph: Glyph.book, external: false,
         title: I18n.t("start.documentation"),
     };
     out property <HomeLink> keys: {
@@ -1659,7 +1659,7 @@ global Links {
         title: "GitHub",
     };
     out property <HomeLink> report: {
-        name: "report", glyph: Glyph.bug, external: true,
+        name: "report", glyph: Glyph.bug, external: false,
         title: I18n.t("start.reportProblem"),
     };
     out property <[HomeLink]> desk: [docs, keys, code, report];

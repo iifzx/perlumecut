@@ -993,7 +993,7 @@ export component PhoneEditor inherits Rectangle {
                 label: I18n.t("phone.captions");
                 clicked => { Editor.captions(); }
             }
-            ToolItem {
+            if Editor.speech-visible: ToolItem {
                 glyph: Glyph.volume;
                 label: I18n.t("phone.speak");
                 clicked => { Editor.speak(); }

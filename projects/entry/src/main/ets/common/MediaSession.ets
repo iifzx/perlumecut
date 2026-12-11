@@ -140,7 +140,7 @@ export class SystemMediaSession {
       this.register(session)
       const info: wantAgent.WantAgentInfo = {
         wants: [{
-          bundleName: 'com.concutharmony.editor',
+          bundleName: 'com.perlumecut.editor',
           abilityName: 'EntryAbility'
         }],
         actionType: wantAgent.OperationType.START_ABILITY,

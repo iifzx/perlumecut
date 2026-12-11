@@ -6,7 +6,9 @@ members = ["crates/*"]
 # 上游保持只读基线。本表的值与上游 src/Cargo.toml 对齐；差异处有注释。
 
 [workspace.package]
-version = "0.2.12"
+# 鸿蒙版从头起号（r166）：上游 Concat 的 0.2.x 到此为止，与 `AppScope/app.json5`
+# 的 versionName 对齐。引擎/关于页/首页版本胶囊都读这一个值。
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.93"
 license = "AGPL-3.0-or-later"

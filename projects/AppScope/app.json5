@@ -1,8 +1,8 @@
 {
   "app": {
-    "bundleName": "com.concutharmony.editor",
-    "vendor": "example",
-    "versionCode": 1000119,
+    "bundleName": "com.perlumecut.editor",
+    "vendor": "PerlumeCut",
+    "versionCode": 1000201,
     "versionName": "1.0.0",
     "buildVersion": "1",
     "icon": "$media:layered_image",

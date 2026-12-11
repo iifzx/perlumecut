@@ -129,6 +129,13 @@ pub struct Preferences {
     pub tts_voice: Option<i32>,
     /// The interface's locale code ("de", "pt-BR", ...); absent is English.
     pub locale: Option<String>,
+    /// Whether the person picked that language in Settings. False, or absent
+    /// in a file from before this was recorded, means the interface follows
+    /// the device's own language, which is what a first run should do: a
+    /// phone set to Simplified Chinese opens in Simplified Chinese, and
+    /// keeps following the system until someone says otherwise. An absent
+    /// value is settled at launch; see `Studio::new`.
+    pub locale_chosen: Option<bool>,
     /// Package ids starred in the effect libraries, in no order. One list
     /// across all three shelves: a star is a fact about a package, and which
     /// library it happens to be filed in is not part of it.

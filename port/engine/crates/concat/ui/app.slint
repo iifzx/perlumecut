@@ -43,6 +43,7 @@ import {
     SettingsDialog,
     SystemFactData,
 } from "dialogs/settings.slint";
+import { InfoData, InfoDialog } from "dialogs/info.slint";
 import { ProjectDialog, ProjectSheetData } from "dialogs/project.slint";
 import {
     RelinkDialog,
@@ -258,6 +259,21 @@ export component App inherits Window {
     // the workspace, when it does arrive, arrives with every callback already
     // bound rather than during the window's own construction.
     in property <bool> on-start: true;
+    /// The HarmonyOS shell draws the home itself (Phase 6 M2, r158): the
+    /// launch screen and the empty title strip behind it would only show
+    /// through at the window's edges, and the editor's strip belongs to the
+    /// editor. Hidden while the native home is up, back when a project opens.
+    in property <bool> native-home: false;
+    /// Phase 6 M2-b: the editor's strip is drawn natively. Slint keeps its
+    /// own title bar hidden and reserves `native-chrome-height` at the top of
+    /// the window, which the ArkUI bar draws over: the Slint surface stays
+    /// full-screen, so nothing has to be rebuilt when the bar comes or goes.
+    in property <bool> native-chrome: false;
+    /// The bar's height, in logical pixels, set by `shell.rs`.
+    in property <length> native-chrome-height: 0px;
+    /// That strip, added to every sheet's top inset so a sheet starts below
+    /// the bar rather than under it.
+    property <length> chrome-inset: root.native-chrome ? root.native-chrome-height : 0px;
     in property <StartData> start;
     in property <[ChipOption]> start-aspects;
     in property <[ChipOption]> start-sizes;
@@ -321,11 +337,20 @@ export component App inherits Window {
     /// moved or closed until it was done (#751). Over it on a Mac, whose
     /// traffic lights are the window's and float over any sheet, and on a
     /// phone, which has no strip.
-    property <length> sheets-top: !root.phone && root.own-window-buttons ? 32px : 0px;
+    property <length> sheets-top: root.native-chrome
+        ? root.native-chrome-height
+        : (!root.phone && root.own-window-buttons ? 32px : 0px);
+    /// The cutout's reach across the top edge, in logical pixels, as the
+    /// window reported it: where it starts and how wide. The strip still
+    /// runs edge to edge and the content still fills the screen (see the
+    /// padding below); only the project name moves out from under it.
+    /// Zero on a device with no cutout.
+    in property <length> notch-left: 0px;
+    in property <length> notch-width: 0px;
     /// A sheet is up. The strip keeps the window's buttons and its drag
     /// then, and nothing that acts on what the sheet covers.
     property <bool> sheet-up: root.start.composing || root.export.open || root.settings.open
-        || root.project-sheet.open || root.new-voice.open || root.relink.open
+        || root.info.open || root.project-sheet.open || root.new-voice.open || root.relink.open
         || root.confirm.open;
     /// Which floating tool card is in front: "captions" or "speech". The
     /// one opened or grabbed last; Escape closes it first.
@@ -367,6 +392,8 @@ export component App inherits Window {
     // everything.
     in property <ExportData> export;
     in property <SettingsData> settings;
+    /// The guide and the feedback page, which travel with the app.
+    in property <InfoData> info;
     in property <[ModelData]> transcribers;
     in property <[ModelData]> voices;
     in property <[string]> versions;
@@ -427,10 +454,19 @@ export component App inherits Window {
     callback settings-shortcut-reset-all();
     callback model-activated(id: string);
     callback model-download(id: string);
+    /// A model's import line: install it from the address `url`, which the
+    /// person typed. No address ships in the app.
+    callback model-imported(id: string, url: string);
     callback model-cancel(id: string);
     callback model-remove(id: string);
     callback model-open-link(id: string);
     callback model-choose-file(id: string);
+
+    /// The guide and the feedback page: dismissed, a chapter picked, and
+    /// an address to open in the browser.
+    callback info-closed();
+    callback info-chapter-chosen(index: int);
+    callback info-open-link(url: string);
 
     callback open-settings();
     callback export-clicked();
@@ -731,12 +767,17 @@ export component App inherits Window {
         VerticalLayout {
             width: 100%;
             height: 100%;
-            // Inside the system's own bars. A phone or a tablet draws the
-            // window edge to edge, under the status bar and the home
-            // indicator, and the window says how far each reaches in; the
-            // title strip and everything under it start below it, and the
-            // ground shows through behind the bars. Zero on a desktop.
-            padding-top: root.safe-area-insets.top;
+            // Edge to edge, as a tablet's window is meant to be: the strip
+            // starts at the window's top corner and the panes fill the
+            // screen under it. A cutout in the top edge is dealt with by
+            // moving the project name out from under it (TitleBar's
+            // notch-left/notch-width), not by pushing the whole window's
+            // contents down - that left a band of ground across the top and
+            // took real estate from the editor. The sheets and the menus
+            // still start below the system's bars (sheets-top/inset-top).
+            padding-top: root.native-chrome
+                ? root.native-chrome-height + root.safe-area-insets.top
+                : 0px;
             padding-bottom: root.safe-area-insets.bottom;
             padding-left: root.safe-area-insets.left;
             padding-right: root.safe-area-insets.right;
@@ -744,12 +785,14 @@ export component App inherits Window {
             // No strip on a phone: its menus, its window buttons and its
             // drag region are all a desk's, and the phone shell's top bar
             // carries the two verbs that are not.
-            if !root.phone: TitleBar {
+            if !root.phone && !root.native-home && !root.native-chrome: TitleBar {
                 macos: root.macos;
                 minimal: root.on-start;
                 deep: root.on-start;
                 project-name: root.project-name;
                 status: root.project-status;
+                notch-left: root.notch-left;
+                notch-width: root.notch-width;
 
                 // Gate on the popup: click-outside / Escape close it without
                 // clearing Rust's open-menu, so the label would stay lit.
@@ -757,10 +800,10 @@ export component App inherits Window {
                 keyboard-menu: root.keyboard-menu;
                 keyboard-token: root.keyboard-menu-token;
                 menu-opened(index, at-x, keyboard) => {
-                    // Under the strip, which is 32px tall - both measured
-                    // from the window's corner, past the system's bars.
+                    // Under the strip, which is 32px tall and starts at the
+                    // window's own top edge.
                     appmenu.request-x = at-x + root.safe-area-insets.left;
-                    appmenu.request-y = 32px + root.safe-area-insets.top;
+                    appmenu.request-y = 32px;
                     root.menu-by-keyboard = keyboard;
                     root.menu-opened(index);
                 }
@@ -782,7 +825,7 @@ export component App inherits Window {
                 export-clicked => { root.export-clicked(); }
             }
 
-            if root.on-start: StartScreen {
+            if root.on-start && !root.native-home: StartScreen {
                 vertical-stretch: 1;
 
                 recents: root.recents;
@@ -839,7 +882,7 @@ export component App inherits Window {
         width: root.width;
         height: root.height;
         phone: root.phone;
-        inset-top: root.safe-area-insets.top;
+        inset-top: root.safe-area-insets.top + root.chrome-inset;
         inset-bottom: root.safe-area-insets.bottom;
         inset-left: root.safe-area-insets.left;
         inset-right: root.safe-area-insets.right;
@@ -880,7 +923,7 @@ export component App inherits Window {
             floating: !root.sheets-fill;
             z: root.front-tool == "captions" ? 1 : 0;
             raised => { root.front-tool = "captions"; }
-            inset-top: root.safe-area-insets.top;
+            inset-top: root.safe-area-insets.top + root.chrome-inset;
             inset-bottom: root.safe-area-insets.bottom;
             inset-left: root.safe-area-insets.left;
             inset-right: root.safe-area-insets.right;
@@ -919,7 +962,7 @@ export component App inherits Window {
             home-top: 76px;
             z: root.front-tool == "speech" ? 1 : 0;
             raised => { root.front-tool = "speech"; }
-            inset-top: root.safe-area-insets.top;
+            inset-top: root.safe-area-insets.top + root.chrome-inset;
             inset-bottom: root.safe-area-insets.bottom;
             inset-left: root.safe-area-insets.left;
             inset-right: root.safe-area-insets.right;
@@ -963,9 +1006,9 @@ export component App inherits Window {
     // sheet the launch screen can put up, and never at the same time — the
     // scrim keeps the rail from being pressed — so the order between the two
     // decides nothing and this one reads first because it comes first.
-    NewProjectDialog {
+    if !root.native-home: NewProjectDialog {
         fill: root.sheets-fill;
-        inset-top: root.safe-area-insets.top;
+        inset-top: root.safe-area-insets.top + root.chrome-inset;
         inset-bottom: root.safe-area-insets.bottom;
         inset-left: root.safe-area-insets.left;
         inset-right: root.safe-area-insets.right;
@@ -995,7 +1038,7 @@ export component App inherits Window {
     }
 
     ExportDialog {
-        inset-top: root.safe-area-insets.top;
+        inset-top: root.safe-area-insets.top + root.chrome-inset;
         inset-bottom: root.safe-area-insets.bottom;
         inset-left: root.safe-area-insets.left;
         inset-right: root.safe-area-insets.right;
@@ -1028,14 +1071,16 @@ export component App inherits Window {
     }
 
     SettingsDialog {
-        inset-top: root.safe-area-insets.top;
+        inset-top: root.safe-area-insets.top + root.chrome-inset;
         inset-bottom: root.safe-area-insets.bottom;
         inset-left: root.safe-area-insets.left;
         inset-right: root.safe-area-insets.right;
+        // A window of its own, dimming the title bar too: it starts at the
+        // top of the app, not under the bar the other sheets sit below.
         x: 0;
-        y: root.sheets-top;
+        y: 0;
         width: root.width;
-        height: root.height - root.sheets-top;
+        height: root.height;
         phone: root.phone;
         data: root.settings;
         transcribers: root.transcribers;
@@ -1082,10 +1127,30 @@ export component App inherits Window {
         install-cancel => { root.settings-install-cancel(); }
         model-activated(id) => { root.model-activated(id); }
         model-download(id) => { root.model-download(id); }
+        model-imported(id, url) => { root.model-imported(id, url); }
         model-cancel(id) => { root.model-cancel(id); }
         model-remove(id) => { root.model-remove(id); }
         model-open-link(id) => { root.model-open-link(id); }
         model-choose-file(id) => { root.model-choose-file(id); }
+    }
+
+    // The guide and the feedback page: the launch screen's two cards that
+    // used to leave the app for the upstream site.
+    InfoDialog {
+        inset-top: root.safe-area-insets.top + root.chrome-inset;
+        inset-bottom: root.safe-area-insets.bottom;
+        inset-left: root.safe-area-insets.left;
+        inset-right: root.safe-area-insets.right;
+        // The windows above the work dim the whole app, title bar included.
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        data: root.info;
+
+        closed => { root.info-closed(); }
+        chapter-chosen(index) => { root.info-chapter-chosen(index); }
+        open-link(url) => { root.info-open-link(url); }
     }
 
     in property <RelinkData> relink;
@@ -1096,7 +1161,7 @@ export component App inherits Window {
 
     ProjectDialog {
         fill: root.sheets-fill;
-        inset-top: root.safe-area-insets.top;
+        inset-top: root.safe-area-insets.top + root.chrome-inset;
         inset-bottom: root.safe-area-insets.bottom;
         inset-left: root.safe-area-insets.left;
         inset-right: root.safe-area-insets.right;
@@ -1122,7 +1187,7 @@ export component App inherits Window {
     // which may be open beside the page on a desk.
     NewVoiceDialog {
         fill: root.sheets-fill;
-        inset-top: root.safe-area-insets.top;
+        inset-top: root.safe-area-insets.top + root.chrome-inset;
         inset-bottom: root.safe-area-insets.bottom;
         inset-left: root.safe-area-insets.left;
         inset-right: root.safe-area-insets.right;
@@ -1142,7 +1207,7 @@ export component App inherits Window {
 
     RelinkDialog {
         fill: root.sheets-fill;
-        inset-top: root.safe-area-insets.top;
+        inset-top: root.safe-area-insets.top + root.chrome-inset;
         inset-bottom: root.safe-area-insets.bottom;
         inset-left: root.safe-area-insets.left;
         inset-right: root.safe-area-insets.right;
@@ -1164,7 +1229,7 @@ export component App inherits Window {
     callback confirm-dismissed();
 
     ConfirmDialog {
-        inset-top: root.safe-area-insets.top;
+        inset-top: root.safe-area-insets.top + root.chrome-inset;
         inset-bottom: root.safe-area-insets.bottom;
         inset-left: root.safe-area-insets.left;
         inset-right: root.safe-area-insets.right;

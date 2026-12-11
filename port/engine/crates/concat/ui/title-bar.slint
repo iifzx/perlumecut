@@ -139,6 +139,11 @@ export component TitleBar inherits Rectangle {
     /// The window is maximised, so the middle button restores rather than
     /// maximises and shows the two-squares glyph.
     in property <bool> maximized;
+    /// The cutout in the top edge, where it starts and how wide, in logical
+    /// pixels. The strip keeps the name out of it by moving the name aside
+    /// rather than by leaving the whole window's top band empty.
+    in property <length> notch-left: 0px;
+    in property <length> notch-width: 0px;
 
     callback begin-drag();
     callback toggle-maximize();
@@ -348,9 +353,33 @@ export component TitleBar inherits Rectangle {
     // Centre: the project name, placed against the whole strip rather than
     // laid out, so it stays centred in the window and not in whatever space
     // the menus leave over.
+    //
+    // A cutout in the top edge takes the middle of the strip, which is
+    // exactly where the name sits. It moves aside - to the left of the
+    // cutout where the menus leave room, to the right of it otherwise -
+    // while the strip itself still runs edge to edge and starts at the
+    // window's top corner. Nothing else on the strip moves.
+    property <length> notch-gap: 10px;
+    /// The name clear of the cutout's left side...
+    property <length> left-of-notch: root.notch-left - root.notch-gap - self.preferred-width;
+    /// ...and of its right side.
+    property <length> right-of-notch: root.notch-left + root.notch-width + root.notch-gap;
+    /// The strip's trailing controls, kept clear of: Export and the window
+    /// buttons, or just the buttons on a minimal strip.
+    property <length> controls-edge: root.own-buttons ? 168px : 108px;
+    property <length> last-x: Math.max(0px, root.width - centre.preferred-width - root.controls-edge);
+    /// Room enough for the menus on the left of a normal strip, which is
+    /// where the name would otherwise land. A name with less than this
+    /// beside it goes to the cutout's right instead.
+    property <length> menu-room: root.minimal ? 10px : 220px;
+
     centre := HorizontalLayout {
         visible: !root.minimal;
-        x: (parent.width - self.preferred-width) / 2;
+        x: root.notch-width > 0px
+            ? Math.min(
+                root.left-of-notch >= root.menu-room ? root.left-of-notch : root.right-of-notch,
+                root.last-x)
+            : (parent.width - self.preferred-width) / 2;
         y: 0;
         width: self.preferred-width;
         height: parent.height;

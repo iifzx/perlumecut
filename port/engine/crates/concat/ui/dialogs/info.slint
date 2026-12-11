@@ -1,0 +1,379 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
+
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { Glyph, Icon } from "../icons.slint";
+import { Button } from "../primitives/modal.slint";
+import { HarmonyCopy, HarmonySelect, HarmonySheet } from "../primitives/harmony.slint";
+import { PaneScroll } from "../workspace/pane.slint";
+
+// The pages that travel with the app: the guide, and where to report a
+// problem. They open as the same floating window Settings does, because
+// they are read the same way: a small thing looked up and put down, not a
+// place the editor moves to. Their words are in the app, so they read with
+// no network at all.
+//
+// The guide is a chapter of titled paragraphs at a time, chosen from a
+// picker in the window's top row: one long scroll of ten chapters is a
+// wall, and a picker is a table of contents that always fits. The feedback
+// page is two cards to write to - this project's repository and its
+// mailbox - each copyable, and the repository also openable.
+
+/// One titled paragraph of a chapter.
+export struct InfoSection {
+    title: string,
+    body: string,
+}
+
+export struct InfoData {
+    open: bool,
+    /// 0 the guide, 1 the feedback page.
+    page: int,
+    title: string,
+    /// The guide's chapters, by name.
+    chapters: [string],
+    /// The chapter shown, an index into `chapters`.
+    chapter: int,
+    /// That chapter's paragraphs.
+    sections: [InfoSection],
+    /// This project's repository, and the address a report can be sent to.
+    repo: string,
+    email: string,
+    version: string,
+}
+
+// The repository's two actions, in the window's own pill: where the words
+// would otherwise sit, when the card has the width for a row.
+component RepoActions inherits HorizontalLayout {
+    in property <string> repo;
+
+    callback open(url: string);
+
+    spacing: 8px;
+    alignment: end;
+
+    HarmonyCopy { text: root.repo; }
+
+    Button {
+        label: I18n.t("info.openInBrowser");
+        glyph: Glyph.link;
+        large: true;
+        border-radius: Theme.r-pill;
+        clicked => { root.open(root.repo); }
+    }
+}
+
+// The window's guide is a card of writing, so the chapter it is on has to
+// read as the card's own line: a label, the picker, and the build at the
+// far end - the same parts a settings row has, in the same order.
+export component InfoDialog inherits HarmonySheet {
+    in property <InfoData> data;
+    callback chapter-chosen(index: int);
+    /// Open `url` in the system's browser.
+    callback open-link(url: string);
+
+    open: root.data.open;
+    title: root.data.title;
+    glyph: root.data.page == 1 ? Glyph.help : Glyph.book;
+    // Two cards and a line is a small window; a chapter is a page and
+    // takes the full height the settings window does.
+    window-height: root.data.page == 1 ? 440px : 760px;
+
+    // ── the guide ──
+    if root.data.page == 0: VerticalLayout {
+        vertical-stretch: 1;
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 2px;
+        padding-bottom: 20px;
+        spacing: 12px;
+
+        // ── which chapter, and which build ──
+        Rectangle {
+            height: 62px;
+            border-radius: Theme.r-card;
+            background: Theme.card;
+
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 16px;
+                spacing: 14px;
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Rectangle {
+                        width: 34px;
+                        height: 34px;
+                        border-radius: 10px;
+                        background: Theme.accent-soft;
+
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: Glyph.book;
+                            size: 17px;
+                            tint: Theme.accent;
+                        }
+                    }
+                }
+
+                Text {
+                    text: I18n.t("info.chapter");
+                    color: Theme.fg-muted;
+                    font-size: Theme.fs-body;
+                    vertical-alignment: center;
+                }
+
+                HarmonySelect {
+                    width: Math.min(200px, Math.max(140px, root.content-width - 210px));
+                    text-size: Theme.fs-body;
+                    row-h: 34px;
+                    options: root.data.chapters;
+                    current: root.data.chapter;
+                    changed(index) => { root.chapter-chosen(index); }
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                if root.content-width >= 600px: VerticalLayout {
+                    alignment: center;
+
+                    Rectangle {
+                        height: 28px;
+                        border-radius: 12px;
+                        border-width: 1px;
+                        border-color: Theme.field-hover;
+                        background: Theme.field;
+
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+
+                            Text {
+                                text: I18n.t1("info.version", root.data.version);
+                                color: Theme.fg-muted;
+                                font-family: Theme.font-technical;
+                                font-size: Theme.fs-note;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── the chapter ──
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            border-radius: Theme.r-card;
+            background: Theme.card;
+
+            PaneScroll {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                finger: Theme.touch;
+
+                VerticalLayout {
+                    width: parent.width;
+                    padding: 30px;
+                    spacing: 26px;
+
+                    for section in root.data.sections: VerticalLayout {
+                        spacing: 8px;
+
+                        Text {
+                            text: section.title;
+                            color: Theme.fg;
+                            font-size: Theme.fs-head;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: section.body;
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-body;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── the feedback page ──
+    if root.data.page == 1: VerticalLayout {
+        vertical-stretch: 1;
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 2px;
+        padding-bottom: 20px;
+        spacing: 14px;
+
+        PaneScroll {
+            vertical-stretch: 1;
+            finger: Theme.touch;
+
+            VerticalLayout {
+                padding-bottom: 4px;
+                spacing: 14px;
+
+                Text {
+                    text: I18n.t("info.feedbackIntro");
+                    color: Theme.fg;
+                    font-size: Theme.fs-body;
+                    wrap: word-wrap;
+                }
+
+                // ── the repository: read it, copy it, or go there ──
+                Rectangle {
+                    border-radius: Theme.r-card;
+                    background: Theme.card;
+
+                    VerticalLayout {
+                        padding-left: 18px;
+                        padding-right: 16px;
+                        padding-top: 16px;
+                        padding-bottom: 16px;
+                        spacing: 12px;
+
+                        HorizontalLayout {
+                            spacing: 14px;
+
+                            VerticalLayout {
+                                alignment: center;
+
+                                Rectangle {
+                                    width: 38px;
+                                    height: 38px;
+                                    border-radius: 11px;
+                                    background: Theme.accent-soft;
+
+                                    Icon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        glyph: Glyph.github;
+                                        size: 19px;
+                                        tint: Theme.accent;
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 3px;
+                                alignment: center;
+
+                                Text {
+                                    text: I18n.t("info.repository");
+                                    color: Theme.fg-dim;
+                                    font-size: Theme.fs-note;
+                                }
+
+                                Text {
+                                    text: root.data.repo;
+                                    color: Theme.fg;
+                                    font-family: Theme.font-technical;
+                                    font-size: Theme.fs-body;
+                                    overflow: elide;
+                                }
+                            }
+
+                            if root.content-width >= 560px: RepoActions {
+                                repo: root.data.repo;
+                                open(url) => { root.open-link(url); }
+                            }
+                        }
+
+                        if root.content-width < 560px: RepoActions {
+                            repo: root.data.repo;
+                            alignment: start;
+                            open(url) => { root.open-link(url); }
+                        }
+                    }
+                }
+
+                // ── the mailbox ──
+                Rectangle {
+                    border-radius: Theme.r-card;
+                    background: Theme.card;
+
+                    VerticalLayout {
+                        padding-left: 18px;
+                        padding-right: 16px;
+                        padding-top: 16px;
+                        padding-bottom: 16px;
+                        spacing: 12px;
+
+                        HorizontalLayout {
+                            spacing: 14px;
+
+                            VerticalLayout {
+                                alignment: center;
+
+                                Rectangle {
+                                    width: 38px;
+                                    height: 38px;
+                                    border-radius: 11px;
+                                    background: Theme.accent-soft;
+
+                                    Icon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        glyph: Glyph.text-mark;
+                                        size: 19px;
+                                        tint: Theme.accent;
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 3px;
+                                alignment: center;
+
+                                Text {
+                                    text: I18n.t("info.email");
+                                    color: Theme.fg-dim;
+                                    font-size: Theme.fs-note;
+                                }
+
+                                Text {
+                                    text: root.data.email;
+                                    color: Theme.fg;
+                                    font-family: Theme.font-technical;
+                                    font-size: Theme.fs-body;
+                                    overflow: elide;
+                                }
+                            }
+
+                            if root.content-width >= 560px: HarmonyCopy {
+                                text: root.data.email;
+                            }
+                        }
+
+                        if root.content-width < 560px: HorizontalLayout {
+                            alignment: start;
+
+                            HarmonyCopy { text: root.data.email; }
+                        }
+                    }
+                }
+
+                // What a report should carry, so it can be acted on without
+                // a round trip: which build, on what, and what the log says.
+                Text {
+                    text: I18n.t1("info.feedbackNote", root.data.version);
+                    color: Theme.fg-muted;
+                    font-size: Theme.fs-note;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

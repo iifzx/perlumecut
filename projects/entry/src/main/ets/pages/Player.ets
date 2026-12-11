@@ -127,7 +127,11 @@ struct Player {
           fs.closeSync(file)
           resolve(target)
         })
-        .catch((err: BusinessError) => reject(err))
+        .catch((err: BusinessError) => {
+          // r168：4K/长片等大样片已移出安装包（合计 88 MB），不再随 HAP 装。
+          // 开发机用 port/tools/stage-demo-assets.ps1 推进沙箱同名目录即可。
+          reject(new Error(`${name}: ${err.message}（大样片不再随包，见 port/testdata/hap-assets）`))
+        })
     })
   }
 

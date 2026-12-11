@@ -78,6 +78,13 @@ pub enum SettingsMsg {
     /// Make this the model the engine uses.
     ModelActivated(String),
     ModelDownload(String),
+    /// An absent model's import line was given an address: remember it as
+    /// where to get the model's file, and start the download. The app
+    /// fetches only what the person asked it to, from where they said.
+    ModelImported {
+        id: String,
+        url: String,
+    },
     ModelCancel(String),
     ModelRemove(String),
     /// A failed download's way round: open the model's first source in
@@ -185,6 +192,10 @@ impl ModelState {
                 .unwrap_or_default()
                 .into(),
             manual: self.failure.is_some() && model_sources(&self.id).is_some(),
+            file: model_sources(&self.id)
+                .map(|(file, _)| file)
+                .unwrap_or_default()
+                .into(),
         }
     }
 }
@@ -298,17 +309,24 @@ impl SettingsPane {
             }
             SettingsMsg::Open => {
                 self.refresh(studio);
-                self.open = true;
+                // The native shell draws this sheet from M1 on; Slint keeps
+                // the dialog for `slint` mode and for the pages not migrated.
+                if !crate::shell::open_settings(self.tab) {
+                    self.open = true;
+                }
             }
             SettingsMsg::Close => {
                 // A row left listening when the sheet goes would take
                 // the next key anywhere in the window; it is put down
                 // with the sheet.
                 self.capturing = None;
+                crate::shell::close_settings();
                 self.open = false;
             }
             SettingsMsg::PageChanged(index) => {
                 self.tab = index;
+                // The native overlay follows the same page change.
+                crate::shell::settings_tab(index);
                 // The Version page looks for the releases the first time it
                 // is opened in a run, so it has something to say and to list
                 // without a press; the button looks again.
@@ -360,6 +378,10 @@ impl SettingsPane {
                     log::info!("settings: Language {}", language.code);
                     self.language = index;
                     studio.prefs.locale = Some(language.code.clone());
+                    // A language picked here is the person's own from now
+                    // on: no longer the device's, which a launch would
+                    // otherwise put back.
+                    studio.prefs.locale_chosen = Some(true);
                     // The words change on the publish that follows: Rust's
                     // on their way through `t`, the tree's through
                     // `I18n.lang`.
@@ -518,6 +540,20 @@ impl SettingsPane {
                 self.refresh(studio);
             }
             SettingsMsg::ModelDownload(id) => self.download(&id, studio),
+            SettingsMsg::ModelImported { id, url } => {
+                match model_sources(&id) {
+                    Some((file, _)) => {
+                        if url.trim().is_empty() {
+                            studio.notify(&t("settings.modelUrlPlaceholder"), true);
+                        } else {
+                            log::info!("settings: {id} is being imported from an address");
+                            concat_host::models::supply_url(&file, &url);
+                            self.download(&id, studio);
+                        }
+                    }
+                    None => studio.notify(&t("settings.notTheModelFile"), true),
+                }
+            }
             SettingsMsg::ModelOpenLink(id) => {
                 if let Some(url) = model_sources(&id).and_then(|(_, urls)| urls.into_iter().next())
                     && let Err(error) = platform::open_link(&url)
@@ -1071,7 +1107,13 @@ impl SettingsPane {
     pub fn data(&self, studio: &Studio) -> SettingsData {
         SettingsData {
             open: self.open,
-            tab: self.tab,
+            // The Speech page is not in the store build's tab list; a tab
+            // left on it from an older build falls back to General.
+            tab: if self.tab == 3 && !crate::SPEECH_UI {
+                0
+            } else {
+                self.tab
+            },
             // The keymap's rows as the page draws them: the chord each
             // action is on now, and whether that moved from the one it
             // ships on — which is the row's cue to offer its reset.

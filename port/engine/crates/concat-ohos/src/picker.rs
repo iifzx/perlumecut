@@ -98,8 +98,7 @@ pub fn result(path: String) {
 }
 
 /// 注册 ArkTS 侧的文件选择器（媒体库 Import 用）。
-pub fn attach_files(callback: Function<'static>) -> Result<String> {
-    let callback: FilePickCallback = callback
+pub fn attach_files(callback: Function<'static>) -> Result<String> {    let callback: FilePickCallback = callback
         .build_threadsafe_function::<FileJsArgs>()
         .callee_handled::<false>()
         .build_callback(|context| Ok(context.value))?;
@@ -210,6 +209,47 @@ pub fn publish_result(ok: bool, message: String) {
     match pending {
         Some(done) => done(if ok { Ok(message) } else { Err(message) }),
         None => log::warn!("concat-ohos picker: an export result arrived with no export waiting"),
+    }
+}
+
+// ── 浏览器 ──
+//
+// GitHub 卡片、报告页的「在浏览器打开」都走 `platform::open_link`。鸿蒙
+// 上调起浏览器要起一个 want，只能在 ArkTS 主线程做；这里同样用
+// Threadsafe Function 把地址投过去，不等回信。
+
+type LinkJsArgs = FnArgs<(String,)>;
+type LinkCallback = ThreadsafeFunction<LinkJsArgs, Unknown<'static>, LinkJsArgs, Status, false>;
+
+static LINK_CALLBACK: Mutex<Option<LinkCallback>> = Mutex::new(None);
+
+/// 注册 ArkTS 侧的浏览器桥：收到地址就 startAbility。
+pub fn attach_link(callback: Function<'static>) -> Result<String> {
+    let callback: LinkCallback = callback
+        .build_threadsafe_function::<LinkJsArgs>()
+        .callee_handled::<false>()
+        .build_callback(|context| Ok(context.value))?;
+    if let Ok(mut slot) = LINK_CALLBACK.lock() {
+        *slot = Some(callback);
+    }
+    log::info!("concat-ohos link: ArkTS browser callback registered");
+    Ok("ArkTS browser callback registered".to_string())
+}
+
+/// `platform::open_link` 的实现：地址交给 ArkTS，由它起浏览器。
+pub fn open_link(url: &str) -> std::result::Result<(), String> {
+    let args = FnArgs::from((url.to_owned(),));
+    let posted = LINK_CALLBACK.lock().ok().and_then(|callback| {
+        callback
+            .as_ref()
+            .map(|callback| callback.call(args, ThreadsafeFunctionCallMode::NonBlocking))
+    });
+    match posted {
+        Some(Status::Ok) => Ok(()),
+        _ => {
+            log::warn!("concat-ohos link: no ArkTS browser callback, {url} not opened");
+            Err("this device has no browser bridge".to_string())
+        }
     }
 }
 

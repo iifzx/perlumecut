@@ -155,6 +155,28 @@ export type GallerySaveCallback = (path: string) => void
 /** 注册图库保存：导出完成页的 Save to gallery 用系统授权弹窗写入图库（r147）。 */
 export const uiAttachGallerySaver: (callback: GallerySaveCallback) => string
 
+/** Phase 6 原生壳事件：Rust 以 JSON 字符串推来打开/关闭/快照（r156）。 */
+export type ShellEventCallback = (event: string) => void
+
+/** 注册原生壳事件回调；注册前壳不接管设置/文档/报告浮层。 */
+export const uiAttachShell: (callback: ShellEventCallback) => string
+
+/** 原生壳模式：`hybrid`（Slint 编辑器 + 原生浮层）或 `slint`（全部用 Slint）。 */
+export const uiShellSetMode: (mode: string) => string
+
+/** 原生壳动作：转成 SettingsMsg/InfoMsg，在 Slint 线程上应用。 */
+export const uiShellDispatch: (action: string, payload: string) => string
+
+/** 从原生壳侧打开浮层（HUD 自测用）：kind = settings/docs/report。 */
+export const uiShellOpen: (kind: string, page: number) => string
+
+/**
+ * 原生壳的快捷键捕获（r157）：keyCode 与修饰键状态交给 Rust，
+ * 按编辑器同一张键表绑定到正在监听的 Shortcuts 行。
+ */
+export const uiShellKey: (code: number, shift: boolean, alt: boolean, control: boolean,
+  meta: boolean) => string
+
 /** surface 首次就绪（XComponent onSurfaceCreated）。 */
 export const uiSurfaceReady: (surfaceId: string, width: number, height: number) => string
 
@@ -166,6 +188,20 @@ export const uiSurfaceDestroyed: (surfaceId: string) => string
 
 /** 设置 surface 的物理/逻辑比例（真实 density）。 */
 export const uiSetSurfaceScale: (scale: number) => string
+
+/** 窗口避让区（刘海/挖孔、状态栏），单位物理像素；开窗前送入，Slint 根组件按它让位。 */
+export const uiSetSafeInsets: (top: number, right: number, bottom: number, left: number) => string
+
+/**
+ * 挖孔在窗口顶边的位置与宽度，单位逻辑像素（r152）。
+ * 标题栏只把项目名挪到挖孔左边或右边，界面本身不再往下让。
+ */
+export const uiSetNotch: (left: number, width: number) => string
+
+export type LinkOpenerCallback = (url: string) => void
+
+/** 注册浏览器桥：GitHub 卡片与报告页的「在浏览器打开」都交给 ArkTS（r152）。 */
+export const uiAttachLinkOpener: (callback: LinkOpenerCallback) => string
 
 /** 切后台：停止出帧。 */
 export const uiPause: () => string
@@ -236,11 +272,20 @@ declare const concatOhos: {
   uiAttachLogSharer: typeof uiAttachLogSharer
   uiAttachExportSharer: typeof uiAttachExportSharer
   uiAttachGallerySaver: typeof uiAttachGallerySaver
+  uiAttachShell: typeof uiAttachShell
+  uiShellSetMode: typeof uiShellSetMode
+  uiShellDispatch: typeof uiShellDispatch
+  uiShellOpen: typeof uiShellOpen
+  uiShellKey: typeof uiShellKey
   uiSurfaceReady: typeof uiSurfaceReady
   uiSurfaceChanged: typeof uiSurfaceChanged
   uiSurfaceDestroyed: typeof uiSurfaceDestroyed
   uiSetSurfaceScale: typeof uiSetSurfaceScale
+  uiSetSafeInsets: typeof uiSetSafeInsets
+  uiSetNotch: typeof uiSetNotch
+  uiAttachLinkOpener: typeof uiAttachLinkOpener
   uiPause: typeof uiPause
+  uiQuitRequested: typeof uiQuitRequested
   uiVoiceSelftest: typeof uiVoiceSelftest
   uiOrtProbe: typeof uiOrtProbe
   uiOrtSteps: typeof uiOrtSteps

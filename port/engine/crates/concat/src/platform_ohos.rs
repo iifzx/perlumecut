@@ -296,10 +296,31 @@ pub fn reveal(path: &str) -> Result<(), String> {
     ))
 }
 
+/// The platform's browser: takes an address and starts the system's handler
+/// for it. Installed by the shell, which is the side that can start an
+/// ability; until it is, [`open_link`] says there is no bridge.
+pub type LinkOpener = Box<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+
+static LINK_OPENER: Mutex<Option<LinkOpener>> = Mutex::new(None);
+
+/// Installs the browser bridge; a later install replaces the earlier one.
+pub fn install_link_opener(opener: LinkOpener) {
+    if let Ok(mut slot) = LINK_OPENER.lock() {
+        *slot = Some(opener);
+    }
+}
+
 pub fn open_link(url: &str) -> Result<(), String> {
-    Err(format!(
-        "this device has no browser bridge to open {url} with"
-    ))
+    let opener = LINK_OPENER
+        .lock()
+        .ok()
+        .and_then(|slot| slot.as_ref().map(|opener| opener(url)));
+    match opener {
+        Some(result) => result,
+        None => Err(format!(
+            "this device has no browser bridge to open {url} with"
+        )),
+    }
 }
 
 /// 麦克风的系统授权在 `AudioCapturer` 第一次打开时弹框（ArkTS 侧

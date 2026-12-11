@@ -113,7 +113,7 @@ export class SystemRecorder {
     const permission: Permissions = 'ohos.permission.MICROPHONE'
     const result = await atManager.requestPermissionsFromUser(context, [permission])
     if (result.authResults.length === 0 || result.authResults[0] !== 0) {
-      throw new Error('麦克风权限被拒绝，请在系统设置里允许 Concat 使用麦克风')
+      throw new Error('麦克风权限被拒绝，请在系统设置里允许 PerlumeCut 使用麦克风')
     }
   }
 

@@ -130,6 +130,15 @@ export global Theme {
     out property <length> fs-xl: 14px;
     out property <length> fs-input: 15px;
     out property <length> fs-display: 34px;
+    /// The floating window's own scale: HarmonyOS reads its pages at a
+    /// comfortable body size, where this editor's dense 12px chrome would
+    /// read as a spreadsheet. Used only by the three pages that float
+    /// (Settings, the guide, the feedback page) and nothing else.
+    out property <length> fs-body: 14px;
+    out property <length> fs-note: 12px;
+    out property <length> fs-row: 15px;
+    out property <length> fs-head: 16px;
+    out property <length> fs-window: 24px;
 
     // The weights the design actually calls for, uncompensated.
     //
@@ -159,6 +168,11 @@ export global Theme {
     /// The dialog sheet, and nothing smaller. A modal is the largest rounded
     /// thing in the window and wants a corner to match.
     out property <length> r-xl: 16px;
+    /// The HarmonyOS window: 24-32vp on a dialog, 16 on the rows inside it.
+    /// A pill is half its height, so the round controls get their own token.
+    out property <length> r-window: 26px;
+    out property <length> r-card: 16px;
+    out property <length> r-pill: 19px;
 
     // metrics
     out property <length> h: 28px;        // standard control height
@@ -173,6 +187,15 @@ export global Theme {
     out property <color> field: dark ? Dark.field : Light.field;
     out property <color> field-hover: dark ? Dark.field-hover : Light.field-hover;
     out property <color> field-active: dark ? Dark.field-active : Light.field-active;
+
+    // A floating window's own three surfaces, kept apart from the editor's
+    // ladder: on a light desk the window is a soft grey and its rows are the
+    // only white in it, so the rows read as things to press rather than as
+    // gaps in a panel.
+    out property <color> window: dark ? #1d1d20 : #ececf0;
+    out property <color> window-edge: dark ? #ffffff1c : #00000014;
+    out property <color> card: dark ? #2b2b2e : #ffffff;
+    out property <color> card-hover: dark ? #343438 : #f6f7f9;
 
     // the launch screen's ladder: the same five steps, cut deeper. Read by
     // start.slint and by the title strip while it is up, and by nothing

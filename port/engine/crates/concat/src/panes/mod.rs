@@ -17,6 +17,7 @@
 pub mod captions;
 pub mod export;
 pub mod glide;
+pub mod info;
 pub mod media_bin;
 pub mod monitor;
 pub mod pace;
@@ -56,6 +57,9 @@ pub enum Msg {
     Voiceover(voiceover::VoiceoverMsg),
     /// To the library's Audio page.
     Sounds(sounds::SoundsMsg),
+    /// To the pages that travel with the app: the guide and the feedback
+    /// page.
+    Info(info::InfoMsg),
 }
 
 /// What a message says in the log: the activity trail of what the person

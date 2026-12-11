@@ -5,14 +5,13 @@ import { I18n } from "../i18n.slint";
 import { Theme } from "../theme/theme.slint";
 import { NumberField } from "../primitives/number-field.slint";
 import { Glyph, Icon } from "../icons.slint";
-import { Button, DialogSection, Field, Progress, Sheet } from "../primitives/modal.slint";
+import { Button, Field, Progress } from "../primitives/modal.slint";
+import { HarmonySection, HarmonySelect, HarmonySheet } from "../primitives/harmony.slint";
 import { IconButton } from "../primitives/panel.slint";
 import { SegmentedControl } from "../primitives/segmented-control.slint";
 import { ColorPicker } from "../primitives/color-picker.slint";
 import { Fmt } from "../util.slint";
-import { Select } from "../primitives/select.slint";
 import { PaneScroll } from "../workspace/pane.slint";
-import { HairlineSplitter } from "../workspace/splitter.slint";
 import { Editor } from "../editor.slint";
 
 // Settings: a fixed-height sheet with a column of pages down the side. The
@@ -44,6 +43,9 @@ export struct ModelData {
     /// the failure can be got round: the model is one file, which the
     /// browser can fetch and the row can take
     manual: bool,
+    /// The exact file name this model is: what an import is checked
+    /// against, and what the import line tells the person to fetch.
+    file: string,
 }
 
 /// One line of the system report: what it is called, and what it says.
@@ -160,6 +162,9 @@ component ModelMeta inherits HorizontalLayout {
     callback download();
     callback cancel();
     callback remove();
+    /// An absent model is an import, not a download: this asks the row to
+    /// open its address/file panel.
+    callback import-toggle();
 
     spacing: 10px;
 
@@ -174,7 +179,7 @@ component ModelMeta inherits HorizontalLayout {
             text: root.model.size;
             color: Theme.fg-dim;
             font-family: Theme.font-technical;
-            font-size: Theme.fs-sm;
+            font-size: Theme.fs-note;
         }
     }
 
@@ -203,10 +208,13 @@ component ModelMeta inherits HorizontalLayout {
             clicked => { root.remove(); }
         }
 
+        // Nothing in this build distributes a model, so an absent one is
+        // not "Download" but "Import": the person brings the file or its
+        // address, and the row opens the line that takes either.
         if !root.model.downloading && !root.model.installed: Button {
-            label: I18n.t("settings.download");
+            label: I18n.t("settings.importModel");
             glyph: Glyph.import;
-            clicked => { root.download(); }
+            clicked => { root.import-toggle(); }
         }
     }
 }
@@ -220,15 +228,23 @@ component ModelRow inherits Rectangle {
     callback download();
     callback cancel();
     callback remove();
-    callback open-link();
+    /// Install from a local file picked in the system's picker.
     callback choose-file();
+    /// Install from an address the person typed: the app fetches the file
+    /// from it, checks it against the model's digest, and keeps it.
+    callback imported(url: string);
 
-    border-radius: Theme.r;
+    /// The import line is open under the row, with its address field.
+    in-out property <bool> importing: false;
+    /// The address typed into it; the person's own, never a built-in one.
+    in-out property <string> url: "";
+
+    border-radius: 12px;
     border-width: 1px;
     border-color: root.model.active ? Theme.accent
         : touch.has-hover ? Theme.line-strong
-        : Theme.line;
-    background: root.model.active ? Theme.accent-soft : Theme.raised;
+        : Colors.transparent;
+    background: root.model.active ? Theme.accent-soft : Theme.field;
     // An absent model is dimmer than an installed one, but not so dim it
     // stops being readable — it is a thing you can have, not a thing denied.
     opacity: (root.model.installed || root.model.downloading) ? 1.0 : 0.86;
@@ -244,7 +260,7 @@ component ModelRow inherits Rectangle {
     }
 
     VerticalLayout {
-        padding: 10px;
+        padding: 12px;
         spacing: 8px;
 
         HorizontalLayout {
@@ -284,7 +300,7 @@ component ModelRow inherits Rectangle {
                     Text {
                         text: root.model.name;
                         color: Theme.fg;
-                        font-size: Theme.fs;
+                        font-size: Theme.fs-body;
                         font-weight: Theme.weight-title;
                         vertical-alignment: center;
                         overflow: elide;
@@ -310,7 +326,7 @@ component ModelRow inherits Rectangle {
                 Text {
                     text: root.model.note;
                     color: Theme.fg-muted;
-                    font-size: Theme.fs-sm;
+                    font-size: Theme.fs-note;
                     wrap: root.compact ? TextWrap.word-wrap : TextWrap.no-wrap;
                     overflow: elide;
                 }
@@ -322,6 +338,7 @@ component ModelRow inherits Rectangle {
                 download => { root.download(); }
                 cancel => { root.cancel(); }
                 remove => { root.remove(); }
+                import-toggle => { root.importing = !root.importing; }
             }
         }
 
@@ -334,6 +351,51 @@ component ModelRow inherits Rectangle {
             download => { root.download(); }
             cancel => { root.cancel(); }
             remove => { root.remove(); }
+            import-toggle => { root.importing = !root.importing; }
+        }
+
+        // The import line: an absent model is brought here, from a file
+        // already on the device or an address the person trusts. The app
+        // hands neither one to itself: no address ships in the bundle.
+        if !root.model.installed && !root.model.downloading && root.importing: VerticalLayout {
+            padding-left: 26px;
+            spacing: 8px;
+
+            Text {
+                text: I18n.t2("settings.modelImportHint", root.model.file, root.model.size);
+                color: Theme.fg-muted;
+                font-size: Theme.fs-note;
+                wrap: word-wrap;
+            }
+
+            Field {
+                value: root.url;
+                placeholder: I18n.t("settings.modelUrlPlaceholder");
+                technical: true;
+                edited(text) => { root.url = text; }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+
+                Button {
+                    label: I18n.t("settings.modelDownloadFromUrl");
+                    glyph: Glyph.import;
+                    enabled: root.url != "";
+                    clicked => {
+                        root.importing = false;
+                        root.imported(root.url);
+                    }
+                }
+
+                Button {
+                    label: I18n.t("settings.chooseFile");
+                    glyph: Glyph.folder;
+                    ghost: true;
+                    clicked => { root.choose-file(); }
+                }
+            }
         }
 
         if root.model.downloading: VerticalLayout {
@@ -349,7 +411,7 @@ component ModelRow inherits Rectangle {
                     text: root.model.transferred;
                     color: Theme.fg-muted;
                     font-family: Theme.font-technical;
-                    font-size: Theme.fs-sm;
+                    font-size: Theme.fs-note;
                     vertical-alignment: center;
                 }
 
@@ -357,7 +419,7 @@ component ModelRow inherits Rectangle {
                     text: root.model.eta;
                     color: Theme.fg-muted;
                     font-family: Theme.font-technical;
-                    font-size: Theme.fs-sm;
+                    font-size: Theme.fs-note;
                     vertical-alignment: center;
                 }
             }
@@ -374,20 +436,13 @@ component ModelRow inherits Rectangle {
             Text {
                 text: root.model.problem;
                 color: Theme.danger;
-                font-size: Theme.fs-sm;
+                font-size: Theme.fs-note;
                 wrap: word-wrap;
             }
 
             if root.model.manual: HorizontalLayout {
                 spacing: 6px;
                 alignment: start;
-
-                Button {
-                    label: I18n.t("settings.downloadInBrowser");
-                    glyph: Glyph.arrow-up-right;
-                    ghost: true;
-                    clicked => { root.open-link(); }
-                }
 
                 Button {
                     label: I18n.t("settings.chooseFile");
@@ -458,25 +513,25 @@ component PageTab inherits Rectangle {
 
     callback clicked();
 
-    height: 30px;
-    border-radius: Theme.r-sm;
-    background: root.current ? Theme.field-active
+    height: 44px;
+    border-radius: 12px;
+    background: root.current ? Theme.accent-soft
         : touch.has-hover ? Theme.field
         : Colors.transparent;
 
-    animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+    animate background { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 8px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
 
         VerticalLayout {
             alignment: center;
             Icon {
                 glyph: root.glyph;
-                size: 13px;
-                tint: root.current ? Theme.fg : Theme.fg-muted;
+                size: 17px;
+                tint: root.current ? Theme.accent : Theme.fg-muted;
             }
         }
 
@@ -484,7 +539,8 @@ component PageTab inherits Rectangle {
             horizontal-stretch: 1;
             text: root.label;
             color: root.current ? Theme.fg : Theme.fg-muted;
-            font-size: Theme.fs;
+            font-size: Theme.fs-body;
+            font-weight: root.current ? Theme.weight-title : Theme.weight-body;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -506,13 +562,13 @@ component FactRow inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
 
-    spacing: 12px;
-    min-height: 21px;
+    spacing: 16px;
+    min-height: 28px;
 
     Text {
         text: root.label;
         color: Theme.fg-muted;
-        font-size: Theme.fs;
+        font-size: Theme.fs-body;
         vertical-alignment: center;
     }
 
@@ -521,7 +577,7 @@ component FactRow inherits HorizontalLayout {
         text: root.value;
         color: Theme.fg;
         font-family: Theme.font-technical;
-        font-size: Theme.fs;
+        font-size: Theme.fs-body - 1px;
         horizontal-alignment: right;
         // The label beside this one is centred and the row is taller than a
         // line; without this the value rides at the top of it.
@@ -553,8 +609,8 @@ component ShortcutRow inherits Rectangle {
     callback pressed();
     callback reset();
 
-    height: 30px;
-    border-radius: Theme.r-sm;
+    height: 40px;
+    border-radius: 10px;
     background: root.capturing ? Theme.accent-soft
         : touch.has-hover ? Theme.field
         : Colors.transparent;
@@ -569,15 +625,15 @@ component ShortcutRow inherits Rectangle {
         clicked => { root.pressed(); }
 
         HorizontalLayout {
-            padding-left: 10px;
-            padding-right: 6px;
-            spacing: 8px;
+            padding-left: 14px;
+            padding-right: 8px;
+            spacing: 10px;
 
             Text {
                 horizontal-stretch: 1;
                 text: root.label;
                 color: Theme.fg;
-                font-size: Theme.fs;
+                font-size: Theme.fs-body;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -587,8 +643,8 @@ component ShortcutRow inherits Rectangle {
             // reads "—" rather than vanishing: it is still an action, and
             // its reset is right beside it.
             Rectangle {
-                height: 21px;
-                border-radius: Theme.r-sm;
+                height: 26px;
+                border-radius: 8px;
                 border-width: root.capturing ? 1px : 0px;
                 border-color: root.capturing ? Theme.accent : Colors.transparent;
                 background: root.capturing ? Colors.transparent
@@ -596,15 +652,15 @@ component ShortcutRow inherits Rectangle {
                     : Theme.field-active;
 
                 HorizontalLayout {
-                    padding-left: 7px;
-                    padding-right: 7px;
+                    padding-left: 9px;
+                    padding-right: 9px;
 
                     Text {
                         text: root.capturing ? I18n.t("shortcuts.press")
                             : root.keys == "" ? "—" : root.keys;
                         color: root.capturing ? Theme.accent : Theme.fg;
                         font-family: Theme.font-technical;
-                        font-size: Theme.fs;
+                        font-size: Theme.fs-note;
                         vertical-alignment: center;
                         overflow: elide;
                     }
@@ -616,9 +672,9 @@ component ShortcutRow inherits Rectangle {
             // until the sheet closes. A TouchArea under an Icon moves
             // nothing.
             if root.custom: Rectangle {
-                width: 24px;
-                height: 20px;
-                border-radius: Theme.r-sm;
+                width: 26px;
+                height: 24px;
+                border-radius: 8px;
                 background: reset-touch.has-hover ? Theme.field : Colors.transparent;
 
                 Icon {
@@ -639,7 +695,7 @@ component ShortcutRow inherits Rectangle {
     }
 }
 
-export component SettingsDialog inherits Sheet {
+export component SettingsDialog inherits HarmonySheet {
     in property <SettingsData> data;
     in property <[ModelData]> transcribers;
     in property <[ModelData]> voices;
@@ -696,6 +752,9 @@ export component SettingsDialog inherits Sheet {
     callback install-cancel();
     callback model-activated(id: string);
     callback model-download(id: string);
+    /// An absent model's import line: `id` gains a file from `url`, the
+    /// address the person typed.
+    callback model-imported(id: string, url: string);
     callback model-cancel(id: string);
     callback model-remove(id: string);
     callback model-open-link(id: string);
@@ -728,23 +787,32 @@ export component SettingsDialog inherits Sheet {
     /// what drags it.
     in property <bool> phone;
 
-    /// Too narrow for a column of pages beside the page: a phone, a tablet
-    /// held upright in a small window, a narrow desk window. The pages are
-    /// a row of tabs across the top instead, the page has the whole width,
-    /// and a model's row puts its controls under its name.
-    property <bool> compact: root.width < 600px;
+    /// Too narrow for a rail of pages beside the page: a phone, or a card
+    /// squeezed into a narrow window. The pages are a row of pills across
+    /// the top instead, and the page has the whole width.
+    property <bool> compact: root.content-width < 680px;
 
     /// Every page, in order; the column and the row of tabs are drawn from
     /// the same list. A phone's list leaves out the pages a phone does not
     /// show, rather than hiding their tabs: a tab that is not `visible`
     /// still has its place in the row, and the row showed three gaps (#718).
-    property <[{label: string, glyph: Glyph, page: int}]> page-list: root.phone ? [
+    /// The Speech page (3) is left out of both lists where the text-to-
+    /// speech surfaces are hidden; the page's own sections stay below so
+    /// switching its entry back on is all it takes.
+    property <[{label: string, glyph: Glyph, page: int}]> phone-pages: [
         {label: I18n.t("settings.general"), glyph: Glyph.settings, page: 0},
         {label: I18n.t("settings.appearance"), glyph: Glyph.sun, page: 1},
         {label: I18n.t("common.transcriber"), glyph: Glyph.waveform, page: 2},
         {label: I18n.t("common.speech"), glyph: Glyph.music, page: 3},
         {label: I18n.t("settings.about"), glyph: Glyph.sparkle, page: 5},
-    ] : [
+    ];
+    property <[{label: string, glyph: Glyph, page: int}]> phone-pages-no-speech: [
+        {label: I18n.t("settings.general"), glyph: Glyph.settings, page: 0},
+        {label: I18n.t("settings.appearance"), glyph: Glyph.sun, page: 1},
+        {label: I18n.t("common.transcriber"), glyph: Glyph.waveform, page: 2},
+        {label: I18n.t("settings.about"), glyph: Glyph.sparkle, page: 5},
+    ];
+    property <[{label: string, glyph: Glyph, page: int}]> desk-pages: [
         {label: I18n.t("settings.general"), glyph: Glyph.settings, page: 0},
         {label: I18n.t("settings.appearance"), glyph: Glyph.sun, page: 1},
         // The keys: a desk's, since a phone has no keyboard to bind.
@@ -755,6 +823,18 @@ export component SettingsDialog inherits Sheet {
         {label: I18n.t("settings.version"), glyph: Glyph.tag, page: 6},
         {label: I18n.t("settings.about"), glyph: Glyph.sparkle, page: 5},
     ];
+    property <[{label: string, glyph: Glyph, page: int}]> desk-pages-no-speech: [
+        {label: I18n.t("settings.general"), glyph: Glyph.settings, page: 0},
+        {label: I18n.t("settings.appearance"), glyph: Glyph.sun, page: 1},
+        {label: I18n.t("settings.shortcuts"), glyph: Glyph.keyboard, page: 7},
+        {label: I18n.t("common.transcriber"), glyph: Glyph.waveform, page: 2},
+        {label: I18n.t("settings.automation"), glyph: Glyph.lock, page: 4},
+        {label: I18n.t("settings.version"), glyph: Glyph.tag, page: 6},
+        {label: I18n.t("settings.about"), glyph: Glyph.sparkle, page: 5},
+    ];
+    property <[{label: string, glyph: Glyph, page: int}]> page-list: root.phone
+        ? (Editor.speech-visible ? root.phone-pages : root.phone-pages-no-speech)
+        : (Editor.speech-visible ? root.desk-pages : root.desk-pages-no-speech);
 
     /// The launch screen is up: no project, so no dispatch. The capture
     /// field still works there — binding a key is not an edit — but the
@@ -762,16 +842,9 @@ export component SettingsDialog inherits Sheet {
     /// one once capture is over.
     in property <bool> on-start;
 
-    /// The column of pages' width, as the hairline beside it was last left.
-    /// In-out because it is dragged; what is drawn is `pages` below, which
-    /// keeps it inside the room the sheet has.
-    in-out property <length> pages-w: root.phone ? 112px : 200px;
-    /// Narrow enough to be a real squeeze, wide enough for a mark and the
-    /// start of a word.
-    property <length> min-pages: 64px;
-    /// Where the column was when the hairline went down. A drag is one
-    /// pointer, so one slot is enough.
-    property <length> press-pages;
+    /// The rail of pages' width: fixed, as a HarmonyOS window's is. A drag
+    /// handle between the rail and the page does not belong on the card.
+    property <length> rail-w: 208px;
 
     /// The Automation page's token is shown in clear rather than as dots.
     /// Off each time the sheet opens: showing it is a decision for the
@@ -790,76 +863,53 @@ export component SettingsDialog inherits Sheet {
     title: I18n.t("common.settings");
     glyph: Glyph.settings;
 
-    // The whole window, as Export is. The pages and the page are held to
-    // a column a person can read across, centred in whatever width is
-    // left over, rather than stretched to the edges of a wide screen.
-    // Centred by padding, not by `alignment: center`: that gives every
-    // child only its preferred width, and the body, placed by hand, has
-    // none - the page vanished and the pages' names went to "…".
-    property <length> column: 1080px;
+    // The card is the whole page: a rail of pages at the leading edge, the
+    // page itself at the trailing one, and nothing stretched to the window's
+    // edges - a HarmonyOS window is a thing on the desktop, not the desktop.
     HorizontalLayout {
         vertical-stretch: 1;
-        padding-top: root.compact ? 0px : 12px;
-        padding-left: Math.max(0px, (root.width - root.column) / 2);
-        padding-right: Math.max(0px, (root.width - root.column) / 2);
-        // The clipboard takes text, so there has to be a TextInput holding
-        // the report: Slint copies from a text element's own selection and
-        // has no other way in. It is never read — it is zero wide and clipped
-        // — but it cannot live beside the button that uses it, and that is
-        // worth writing down, because it looks like it should.
-        //
-        // A layout gives every child at least its minimum, and a TextInput's
-        // minimum height is its text: seven lines, about 120px, which a
-        // wrapper cannot cap — an explicit `height: 0px` on the box around it
-        // sets that box's preferred size and loses to the child's minimum
-        // anyway. In the section body that bought a 120px band with the copy
-        // button floating in the middle of it. Here it is one more column of
-        // this row, and the row is the sheet's fixed 418px, so the whole of
-        // what it asks for disappears into height that was already there.
-        Rectangle {
-            width: 0px;
-            clip: true;
+        padding-left: 22px;
+        padding-right: 22px;
+        padding-top: 4px;
+        padding-bottom: 22px;
+        spacing: 18px;
 
-            report := TextInput {
-                width: 0px;
-                text: root.system-report;
-                read-only: true;
-                single-line: false;
+        // ── the pages, as a rail ──────────────────────────────────────────
+        if !root.compact: Rectangle {
+            width: root.rail-w;
+            border-radius: Theme.r-card;
+            background: Theme.card;
+            border-width: 1px;
+            border-color: Theme.window-edge;
+
+            VerticalLayout {
+                padding: 10px;
+                spacing: 4px;
+                alignment: start;
+
+                for entry in root.page-list: PageTab {
+                    label: entry.label;
+                    glyph: entry.glyph;
+                    current: root.data.tab == entry.page;
+                    clicked => { root.page-changed(entry.page); }
+                }
             }
         }
 
-        // The column of pages, the hairline that sizes it, and the page.
-        // Placed rather than laid out, as the timeline pane places its lane
-        // headers and for the same reason: the column is a width someone
-        // dragged and the page is the remainder, and saying so outright is
-        // shorter than a layout and the stretch factors that would express it.
-        body := Rectangle {
-            horizontal-stretch: 1;
+        VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 12px;
 
-            /// The column as it is drawn: never past two fifths of the
-            /// sheet, whatever it was dragged to on a wider one, so a phone
-            /// - whose sheet is its screen - keeps most of the width for the
-            /// page. See `headers-w` in the timeline pane, which has the
-            /// same problem for the same reason.
-            property <length> pages: root.compact ? 0px : Math.max(root.min-pages,
-                Math.min(root.pages-w, self.width * 0.4));
-            /// The row of tabs' height, when the pages are a row.
-            property <length> strip: root.compact ? 46px : 0px;
-
-            // ── the pages, as a row of tabs across the top ───────────────
+            // ── the pages, as a row of pills across the top ───────────────
             if root.compact: Rectangle {
-                x: 0;
-                y: 0;
-                width: parent.width;
-                height: body.strip;
+                height: 44px;
 
                 Flickable {
                     content-width: Math.max(self.width, tabs.preferred-width);
                     content-height: self.height;
 
                     tabs := HorizontalLayout {
-                        padding: 8px;
-                        spacing: 4px;
+                        spacing: 8px;
                         alignment: start;
 
                         for entry in root.page-list: PageTab {
@@ -871,59 +921,27 @@ export component SettingsDialog inherits Sheet {
                         }
                     }
                 }
-
             }
 
-            // ── the pages, as a column ───────────────────────────────────
-            if !root.compact: Rectangle {
-                x: 0;
-                y: 0;
-                width: body.pages;
-                height: parent.height;
+            // ── the page ─────────────────────────────────────────────────
+            Rectangle {
+                vertical-stretch: 1;
                 clip: true;
 
-                VerticalLayout {
-                    padding: 8px;
-                    spacing: 2px;
-                    alignment: start;
+                PaneScroll {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: parent.height;
+                    vertical-stretch: 1;
+                    finger: root.phone || Theme.touch;
 
-                    for entry in root.page-list: PageTab {
-                        label: entry.label;
-                        glyph: entry.glyph;
-                        current: root.data.tab == entry.page;
-                        clicked => { root.page-changed(entry.page); }
-                    }
-                }
-            }
+                if root.data.tab == 0: VerticalLayout {
+                    padding-top: 4px;
+                    spacing: 10px;
 
-            // The hairline between the two, and the handle that moves it:
-            // the one the panes size their columns by. Wider to take hold
-            // of on a phone.
-            if !root.compact: HairlineSplitter {
-                x: body.pages;
-                y: 0;
-                height: parent.height;
-                grab: root.phone ? 12px : 3px;
-
-                pressed => { root.press-pages = body.pages; }
-                moved(delta) => {
-                    root.pages-w = Math.max(root.min-pages,
-                        Math.min(body.width * 0.4, root.press-pages + delta));
-                }
-            }
-
-        // ── the page ─────────────────────────────────────────────────────
-        PaneScroll {
-            x: root.compact ? 0px : body.pages + 1px;
-            y: body.strip;
-            width: root.compact ? body.width : Math.max(0px, body.width - body.pages - 1px);
-            height: parent.height - body.strip;
-            finger: root.phone || Theme.touch;
-
-            if root.data.tab == 0: VerticalLayout {
-                padding-top: 10px;
-
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.text-mark;
                     ruled: false;
                     first: true;
                     title: I18n.t("settings.language");
@@ -940,7 +958,8 @@ export component SettingsDialog inherits Sheet {
                 // asks, and the file grows faster for them. CONCAT_LOG in
                 // the environment overrides this for one run.
                 // https://github.com/jub0t/Concat/issues/223
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.rows;
                     ruled: false;
                     title: I18n.t("settings.logLevel");
                     hint: I18n.t("settings.logLevelHint");
@@ -956,38 +975,58 @@ export component SettingsDialog inherits Sheet {
                     chose(index) => { root.log-level-changed(index); }
                 }
 
-                // The models are open weights from elsewhere, mirrored so
-                // they stay reachable; where a download looks first is a
-                // matter of where you are. Every source is still tried.
-                DialogSection {
-                    ruled: false;
-                    title: I18n.t("settings.downloads");
-                    hint: I18n.t("settings.modelsFetchedFirstTime");
-                    choices: [
-                        I18n.t("settings.automatic"),
-                        I18n.t("settings.concatsMirror"),
-                        "hf-mirror.com",
-                        I18n.t("settings.originalSource"),
-                        I18n.t("settings.customUrl"),
-                    ];
-                    choice-details: [
-                        "",
-                        "github.com",
-                        I18n.t("settings.forMainlandChina"),
-                        I18n.t("settings.whereEachModelCame"),
-                        I18n.t("settings.mirrorOwn"),
-                    ];
-                    choice: root.data.download-source;
-                    chose(index) => { root.download-source-changed(index); }
-                    // The body is only the custom source's address, so it
-                    // folds away for every other choice.
-                    open: root.data.download-source == 4;
+                // No model ships in this build and no address for one does
+                // either: a model is something the person brings, from a
+                // file they already have or an address they choose. The
+                // page states that once instead of offering a download
+                // source that no longer exists. It is a card like the rows,
+                // because a paragraph between them would read as a caption
+                // for the switch above rather than as a note about models.
+                Rectangle {
+                    border-radius: Theme.r-card;
+                    background: Theme.card;
 
-                    if root.data.download-source == 4: Field {
-                        value: root.data.download-base;
-                        placeholder: "https://models.example.com/concat";
-                        technical: true;
-                        edited(text) => { root.download-base-edited(text); }
+                    VerticalLayout {
+                        padding-left: 18px;
+                        padding-right: 18px;
+                        padding-top: 16px;
+                        padding-bottom: 16px;
+                        spacing: 10px;
+
+                        HorizontalLayout {
+                            spacing: 12px;
+
+                            Rectangle {
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 10px;
+                                background: Theme.accent-soft;
+
+                                Icon {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    glyph: Glyph.import;
+                                    size: 17px;
+                                    tint: Theme.accent;
+                                }
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: I18n.t("settings.downloads");
+                                color: Theme.fg;
+                                font-size: Theme.fs-row;
+                                font-weight: Theme.weight-title;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Text {
+                            text: I18n.t("settings.modelsNotProvided");
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-body;
+                            wrap: word-wrap;
+                        }
                     }
                 }
 
@@ -995,7 +1034,8 @@ export component SettingsDialog inherits Sheet {
                 // On, the lane closes up behind either - the magnetic
                 // timeline of the mainstream editors, asked for in
                 // https://github.com/jub0t/Concat/issues/106
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.magnet;
                     ruled: false;
                     title: I18n.t("common.magneticTimeline");
                     hint: I18n.t("settings.deletingClipPullsWhat");
@@ -1008,7 +1048,8 @@ export component SettingsDialog inherits Sheet {
                 // Off, the playhead goes wherever the ruler is clicked, past
                 // the last clip included, so a clip can be placed out there.
                 // On, it stops where the content does.
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.axis;
                     ruled: false;
                     title: I18n.t("settings.playhead");
                     hint: I18n.t("settings.offClickRulerPast");
@@ -1021,7 +1062,8 @@ export component SettingsDialog inherits Sheet {
                 // Off, playback reads the files themselves. On, a file
                 // larger than HD gets a smaller copy, written once in the
                 // background, which Half and Quarter play from.
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.film;
                     ruled: false;
                     title: I18n.t("settings.proxies");
                     hint: I18n.t("settings.proxiesHint");
@@ -1034,7 +1076,8 @@ export component SettingsDialog inherits Sheet {
                 // On, the next launch opens with the panels where this one
                 // left them, and the window at its size. Off, every launch
                 // starts on the default arrangement.
-                if root.data.layout-switchable: DialogSection {
+                if root.data.layout-switchable: HarmonySection {
+                    glyph: Glyph.frame;
                     ruled: false;
                     title: I18n.t("settings.rememberLayout");
                     hint: I18n.t("settings.rememberLayoutHint");
@@ -1049,7 +1092,8 @@ export component SettingsDialog inherits Sheet {
                 // closes the app. A launch that dies while starting turns
                 // it off by itself. Read when Concat starts. Only where
                 // there is a software rasteriser: WARP, lavapipe.
-                if root.data.gpu-switchable: DialogSection {
+                if root.data.gpu-switchable: HarmonySection {
+                    glyph: Glyph.sparkle;
                     ruled: false;
                     title: I18n.t("settings.gpu");
                     hint: I18n.t("settings.gpuHint");
@@ -1068,7 +1112,8 @@ export component SettingsDialog inherits Sheet {
             // the first. The change still goes out as a callback, so Rust
             // stays the one place a remembered preference will be written.
             if root.data.tab == 1: VerticalLayout {
-                padding-top: 10px;
+                padding-top: 4px;
+                    spacing: 10px;
 
                 // The interface scale: how much larger than the display's own
                 // scale the window is drawn. Most of Concat was built on a
@@ -1086,7 +1131,8 @@ export component SettingsDialog inherits Sheet {
                 // a property, so Rust hands the window a scale-factor event
                 // to apply it (lib.rs, `on_settings_scale_changed`).
                 // https://github.com/jub0t/Concat/issues/320
-                if !root.phone: DialogSection {
+                if !root.phone: HarmonySection {
+                    glyph: Glyph.maximize;
                     ruled: false;
                     first: true;
                     title: I18n.t("settings.scale");
@@ -1100,12 +1146,17 @@ export component SettingsDialog inherits Sheet {
                     chose(index) => { root.scale-changed(index); }
                 }
 
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.sun;
                     ruled: false;
                     first: root.phone;
                     title: I18n.t("settings.theme");
 
                     SegmentedControl {
+                        height: 38px;
+                        corner-radius: Theme.r-pill;
+                        outlined: false;
+                        text-size: Theme.fs-body;
                         options: [I18n.t("settings.dark"), I18n.t("settings.light")];
                         current: Theme.dark ? 0 : 1;
                         changed(index) => { root.theme-changed(index == 0); }
@@ -1119,7 +1170,8 @@ export component SettingsDialog inherits Sheet {
                 // will be worn in. The chosen one's name sits at the end of
                 // the row: a dot is a colour, not a word, and the word is
                 // what the settings file remembers.
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.sliders;
                     ruled: false;
                     title: I18n.t("settings.accent");
 
@@ -1177,7 +1229,7 @@ export component SettingsDialog inherits Sheet {
                             text: Theme.accent-is-custom ? I18n.t("common.custom")
                                 : root.accent-labels[Theme.accent-choice];
                             color: Theme.fg-muted;
-                            font-size: Theme.fs;
+                            font-size: Theme.fs-body;
                             vertical-alignment: center;
                         }
 
@@ -1185,7 +1237,7 @@ export component SettingsDialog inherits Sheet {
                             text: Fmt.hex-of(Theme.accent-custom, false);
                             color: Theme.fg-dim;
                             font-family: Theme.font-technical;
-                            font-size: Theme.fs-sm;
+                            font-size: Theme.fs-note;
                             vertical-alignment: center;
                         }
                     }
@@ -1200,7 +1252,8 @@ export component SettingsDialog inherits Sheet {
                 // both palettes. Read off the Theme global for the same
                 // reason the accent is, and the hex is always shown: what the
                 // line is wearing is the whole point of the row.
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.pipette;
                     ruled: false;
                     title: I18n.t("settings.playhead");
                     hint: I18n.t("settings.lineAcrossLanesMarks");
@@ -1253,7 +1306,7 @@ export component SettingsDialog inherits Sheet {
                             text: Theme.playhead-is-custom ? I18n.t("common.custom")
                                 : root.accent-labels[Math.max(0, Theme.playhead-choice)];
                             color: Theme.fg-muted;
-                            font-size: Theme.fs;
+                            font-size: Theme.fs-body;
                             vertical-alignment: center;
                         }
 
@@ -1261,7 +1314,7 @@ export component SettingsDialog inherits Sheet {
                             text: Fmt.hex-of(Theme.playhead, false);
                             color: Theme.fg-dim;
                             font-family: Theme.font-technical;
-                            font-size: Theme.fs-sm;
+                            font-size: Theme.fs-note;
                             vertical-alignment: center;
                         }
                     }
@@ -1270,12 +1323,21 @@ export component SettingsDialog inherits Sheet {
             }
 
             if root.data.tab == 2: VerticalLayout {
-                padding-top: 10px;
+                padding-top: 4px;
+                    spacing: 10px;
 
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.waveform;
                     ruled: false;
                     first: true;
                     title: I18n.t("settings.models");
+
+                    Text {
+                        text: I18n.t("settings.modelsNotProvided");
+                        color: Theme.fg-muted;
+                        font-size: Theme.fs-note;
+                        wrap: word-wrap;
+                    }
 
                     for model in root.transcribers: ModelRow {
                         compact: root.compact;
@@ -1284,7 +1346,7 @@ export component SettingsDialog inherits Sheet {
                         download => { root.model-download(model.id); }
                         cancel => { root.model-cancel(model.id); }
                         remove => { root.model-remove(model.id); }
-                        open-link => { root.model-open-link(model.id); }
+                        imported(url) => { root.model-imported(model.id, url); }
                         choose-file => { root.model-choose-file(model.id); }
                     }
 
@@ -1297,7 +1359,7 @@ export component SettingsDialog inherits Sheet {
                             text: root.data.disk;
                             color: Theme.fg-muted;
                             font-family: Theme.font-technical;
-                            font-size: Theme.fs-sm;
+                            font-size: Theme.fs-note;
                             vertical-alignment: center;
                         }
 
@@ -1309,17 +1371,19 @@ export component SettingsDialog inherits Sheet {
                         Text {
                             text: I18n.t("settings.runsLocally");
                             color: Theme.green;
-                            font-size: Theme.fs-sm;
+                            font-size: Theme.fs-note;
                             vertical-alignment: center;
                         }
                     }
                 }
             }
 
-            if root.data.tab == 3: VerticalLayout {
-                padding-top: 10px;
+            if root.data.tab == 3 && Editor.speech-visible: VerticalLayout {
+                padding-top: 4px;
+                    spacing: 10px;
 
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.music;
                     ruled: false;
                     first: true;
                     title: I18n.t("settings.voices");
@@ -1331,7 +1395,7 @@ export component SettingsDialog inherits Sheet {
                         download => { root.model-download(model.id); }
                         cancel => { root.model-cancel(model.id); }
                         remove => { root.model-remove(model.id); }
-                        open-link => { root.model-open-link(model.id); }
+                        imported(url) => { root.model-imported(model.id, url); }
                         choose-file => { root.model-choose-file(model.id); }
                     }
                 }
@@ -1343,7 +1407,11 @@ export component SettingsDialog inherits Sheet {
             // putting a script on another machine, and the page says
             // plainly when the address it is given reaches past this one.
             if root.data.tab == 4 && !root.phone: VerticalLayout {
-                DialogSection {
+                padding-top: 4px;
+                spacing: 10px;
+
+                HarmonySection {
+                    glyph: Glyph.lock;
                     ruled: false;
                     first: true;
                     title: I18n.t("settings.scriptsAndApps");
@@ -1375,7 +1443,7 @@ export component SettingsDialog inherits Sheet {
                             text: root.data.server-status;
                             color: root.data.server-state == 2 ? Theme.danger : Theme.fg-muted;
                             font-family: root.data.server-state == 1 ? Theme.font-technical : Theme.font;
-                            font-size: Theme.fs-sm;
+                            font-size: Theme.fs-note;
                             vertical-alignment: center;
                             wrap: word-wrap;
                         }
@@ -1384,12 +1452,13 @@ export component SettingsDialog inherits Sheet {
                     Text {
                         text: I18n.t("settings.agentsConnectWithMcp");
                         color: Theme.fg-muted;
-                        font-size: Theme.fs-sm;
+                        font-size: Theme.fs-note;
                         wrap: word-wrap;
                     }
                 }
 
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.link;
                     ruled: false;
                     title: I18n.t("settings.address");
                     hint: I18n.t("settings.addressHint");
@@ -1421,7 +1490,7 @@ export component SettingsDialog inherits Sheet {
                                 text: ":";
                                 color: Theme.fg-dim;
                                 font-family: Theme.font-technical;
-                                font-size: Theme.fs;
+                                font-size: Theme.fs-body;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
@@ -1454,7 +1523,7 @@ export component SettingsDialog inherits Sheet {
                                 horizontal-stretch: 1;
                                 text: I18n.t("settings.exposedAddressWarning");
                                 color: Theme.fg;
-                                font-size: Theme.fs-sm;
+                                font-size: Theme.fs-note;
                                 wrap: word-wrap;
                                 vertical-alignment: center;
                             }
@@ -1469,7 +1538,8 @@ export component SettingsDialog inherits Sheet {
                     }
                 }
 
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.eye-off;
                     ruled: false;
                     title: I18n.t("settings.token");
                     hint: I18n.t("settings.whatConnectionMustPresent");
@@ -1545,7 +1615,11 @@ export component SettingsDialog inherits Sheet {
             // A desk's affair, like the Automation page: a phone's store does
             // its updating.
             if root.data.tab == 6 && !root.phone: VerticalLayout {
-                DialogSection {
+                padding-top: 4px;
+                spacing: 10px;
+
+                HarmonySection {
+                    glyph: Glyph.tag;
                     ruled: false;
                     first: true;
                     title: I18n.t("settings.version");
@@ -1556,14 +1630,14 @@ export component SettingsDialog inherits Sheet {
                         Text {
                             text: I18n.t1("settings.concat", "\{root.data.version}");
                             color: Theme.fg;
-                            font-size: Theme.fs-lg;
+                            font-size: Theme.fs-head;
                             font-weight: Theme.weight-title;
                         }
 
                         Text {
                             text: root.data.update-status;
                             color: Theme.fg-muted;
-                            font-size: Theme.fs-sm;
+                            font-size: Theme.fs-note;
                             wrap: word-wrap;
                         }
 
@@ -1574,6 +1648,8 @@ export component SettingsDialog inherits Sheet {
                                 label: root.data.checking
                                     ? I18n.t("settings.checkingForUpdates")
                                     : I18n.t("settings.checkForUpdates");
+                                large: true;
+                                border-radius: Theme.r-pill;
                                 enabled: !root.data.checking;
                                 clicked => { root.check-updates(); }
                             }
@@ -1581,7 +1657,8 @@ export component SettingsDialog inherits Sheet {
                     }
                 }
 
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.import;
 
                     ruled: false;
                     title: I18n.t("settings.switchVersion");
@@ -1593,8 +1670,11 @@ export component SettingsDialog inherits Sheet {
                         HorizontalLayout {
                             spacing: 8px;
 
-                            Select {
-                                horizontal-stretch: 1;
+                            HarmonySelect {
+                                width: 140px;
+                                horizontal-stretch: 0;
+                                text-size: Theme.fs-body;
+                                row-h: 34px;
                                 options: root.versions;
                                 details: root.version-details;
                                 current: root.data.version-choice;
@@ -1607,6 +1687,8 @@ export component SettingsDialog inherits Sheet {
                                 label: I18n.t("settings.install");
                                 glyph: Glyph.import;
                                 primary: true;
+                                large: true;
+                                border-radius: Theme.r-pill;
                                 enabled: root.data.can-install;
                                 clicked => { root.install-version(); }
                             }
@@ -1615,14 +1697,21 @@ export component SettingsDialog inherits Sheet {
                                 label: I18n.t("common.cancel");
                                 glyph: Glyph.close;
                                 ghost: true;
+                                large: true;
+                                border-radius: Theme.r-pill;
                                 clicked => { root.install-cancel(); }
                             }
+
+                            // Holds the row's spare width so the install
+                            // button keeps its own size instead of being
+                            // stretched across the card.
+                            Rectangle { horizontal-stretch: 1; }
                         }
 
                         if root.data.install-note != "": Text {
                             text: root.data.install-note;
                             color: Theme.fg-muted;
-                            font-size: Theme.fs-sm;
+                            font-size: Theme.fs-body;
                             wrap: word-wrap;
                         }
 
@@ -1635,7 +1724,7 @@ export component SettingsDialog inherits Sheet {
                                 text: root.data.install-transferred;
                                 color: Theme.fg-muted;
                                 font-family: Theme.font-technical;
-                                font-size: Theme.fs-sm;
+                                font-size: Theme.fs-note;
                             }
                         }
                     }
@@ -1643,12 +1732,14 @@ export component SettingsDialog inherits Sheet {
             }
 
             if root.data.tab == 5: VerticalLayout {
-                padding-top: 10px;
+                padding-top: 4px;
+                    spacing: 10px;
 
                 // The name and the build, and nothing under them: the engine
                 // and the FFmpeg it links are rows of the table below, where
                 // a report reads them from.
-                DialogSection {
+                HarmonySection {
+                    glyph: Glyph.info;
                     ruled: false;
                     first: true;
                     title: I18n.t("settings.about");
@@ -1656,7 +1747,7 @@ export component SettingsDialog inherits Sheet {
                     Text {
                         text: I18n.t1("settings.concat", "\{root.data.version}");
                         color: Theme.fg;
-                        font-size: Theme.fs-lg;
+                        font-size: Theme.fs-head;
                         font-weight: Theme.weight-title;
                     }
                 }
@@ -1669,81 +1760,107 @@ export component SettingsDialog inherits Sheet {
                 // block in one press, and the rows still selectable a line at
                 // a time for when only one of them is the answer.
                 //
-                // Laid out by hand rather than as a DialogSection, because the
-                // buttons belong on the title's row, at its far end, and a
-                // section's header has no slot for them. The hairline, the
-                // header's height and the body's inset are the section's own,
-                // so the group reads as one more of them.
+                // Its own card rather than a HarmonySection, because the
+                // buttons belong on the title's row, at its far end.
                 Rectangle {
-                    height: 1px;
-                    background: Theme.line;
-                }
+                    border-radius: Theme.r-card;
+                    background: Theme.card;
 
-                Rectangle {
-                    height: 30px;
+                    VerticalLayout {
+                        Rectangle {
+                            height: 60px;
 
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: Theme.gap;
+                            HorizontalLayout {
+                                padding-left: 18px;
+                                padding-right: 12px;
+                                spacing: 12px;
 
-                        Text {
-                            text: I18n.t("settings.systemInformation");
-                            color: Theme.fg;
-                            font-size: Theme.fs-lg;
-                            font-weight: Theme.weight-title;
-                            vertical-alignment: center;
-                        }
+                                Rectangle {
+                                    width: 34px;
+                                    height: 34px;
+                                    border-radius: 10px;
+                                    background: Theme.accent-soft;
 
-                        Rectangle { horizontal-stretch: 1; }
+                                    Icon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        glyph: Glyph.info;
+                                        size: 17px;
+                                        tint: Theme.accent;
+                                    }
+                                }
 
-                        // The other half of a report: the block says what
-                        // this machine is, the log says what the app did on
-                        // it. A run writes one file, and the last ten runs
-                        // are in the folder this opens. Android has no
-                        // folder to show, and hands the log to its share
-                        // sheet instead.
-                        IconButton {
-                            glyph: root.data.shares-log ? Glyph.export : Glyph.folder;
-                            label: root.data.shares-log ? I18n.t("settings.shareTheLog") : I18n.t("settings.showTheLog");
-                            icon-size: 13px;
-                            clicked => { root.show-log(); }
-                        }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: I18n.t("settings.systemInformation");
+                                    color: Theme.fg;
+                                    font-size: Theme.fs-row;
+                                    font-weight: Theme.weight-title;
+                                    vertical-alignment: center;
+                                }
 
-                        IconButton {
-                            glyph: Glyph.copy;
-                            label: I18n.t("settings.copySystemInformation");
-                            icon-size: 13px;
-                            // Cleared again straight away: the selection is
-                            // the mechanism, not something the reader asked
-                            // for, and leaving it set would light up a block
-                            // of text nobody can see.
-                            clicked => {
-                                report.select-all();
-                                report.copy();
-                                report.clear-selection();
+                                // The other half of a report: the block says
+                                // what this machine is, the log says what the
+                                // app did on it. A run writes one file, and
+                                // the last ten runs are in the folder this
+                                // opens. Android has no folder to show, and
+                                // hands the log to its share sheet instead.
+                                IconButton {
+                                    glyph: root.data.shares-log ? Glyph.export : Glyph.folder;
+                                    label: root.data.shares-log ? I18n.t("settings.shareTheLog") : I18n.t("settings.showTheLog");
+                                    icon-size: 15px;
+                                    clicked => { root.show-log(); }
+                                }
+
+                                IconButton {
+                                    glyph: Glyph.copy;
+                                    label: I18n.t("settings.copySystemInformation");
+                                    icon-size: 15px;
+                                    // Cleared again straight away: the selection
+                                    // is the mechanism, not something the reader
+                                    // asked for, and leaving it set would light
+                                    // up a block of text nobody can see.
+                                    clicked => {
+                                        report.select-all();
+                                        report.copy();
+                                        report.clear-selection();
+                                    }
+                                }
                             }
                         }
-                    }
-                }
 
-                // No spacing: the rows carry their own height, the way the
-                // Details panel's table does, and any more between them opens
-                // the table back into a list of paragraphs.
-                VerticalLayout {
-                    padding: 14px;
-                    padding-top: 4px;
-                    spacing: 0px;
+                        Rectangle {
+                            x: 18px;
+                            width: parent.width - 36px;
+                            height: 1px;
+                            background: Theme.line;
+                        }
 
-                    for fact in root.system-facts: FactRow {
-                        label: fact.label;
-                        value: fact.value;
+                        // The rows carry their own height, the way the Details
+                        // panel's table does, and any more between them opens
+                        // the table back into a list of paragraphs.
+                        VerticalLayout {
+                            padding-left: 18px;
+                            padding-right: 18px;
+                            padding-top: 10px;
+                            padding-bottom: 14px;
+                            spacing: 0px;
+
+                            for fact in root.system-facts: FactRow {
+                                label: fact.label;
+                                value: fact.value;
+                            }
+                        }
                     }
                 }
             }
 
             if root.data.tab == 7 && !root.phone: VerticalLayout {
-                DialogSection {
+                padding-top: 4px;
+                spacing: 10px;
+
+                HarmonySection {
+                    glyph: Glyph.keyboard;
                     first: true;
                     title: I18n.t("settings.shortcuts");
                     hint: I18n.t("shortcuts.hint");
@@ -1776,10 +1893,29 @@ export component SettingsDialog inherits Sheet {
                         label: I18n.t("shortcuts.resetAll");
                         glyph: Glyph.reset;
                         ghost: true;
+                        large: true;
+                        border-radius: Theme.r-pill;
                         clicked => { root.shortcut-reset-all(); }
                     }
                 }
             }
+        }
+
+        // The clipboard takes text, so there has to be a TextInput holding
+        // the report: Slint copies from a text element's own selection and
+        // has no other way in. Kept at a pixel in the page's corner, out of
+        // the layout, since a layout gives every child at least its minimum
+        // and a TextInput's minimum is its seven lines.
+        report := TextInput {
+            x: 0;
+            y: 0;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            text: root.system-report;
+            read-only: true;
+            single-line: false;
+        }
         }
         }
     }

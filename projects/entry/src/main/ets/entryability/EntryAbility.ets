@@ -2,14 +2,22 @@ import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want 
 import { settings } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import { readPrivacyAccepted } from '../common/Privacy';
 
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
+    // r166：界面材质落盘（设置 → 外观）。PersistentStorage 把 AppStorage 的
+    // `shellMaterial` 绑到本地 preferences，重启后原样回来；默认「常规」。
+    PersistentStorage.persistProp<number>('shellMaterial', 2);
+    // 上架合规：首次启动的隐私政策同意状态。未同意前 UiProbe 用整屏浮层挡住界面。
+    AppStorage.setOrCreate<string>('privacyAccepted', readPrivacyAccepted(this.context) ? 'true' : 'false');
     // 最近工程卡片（r149）：点卡片里的工程会带 projectPath 拉起本 Ability。
     this.noteProjectFromWant(want);
+    // Phase 6 M0：`aa start --ps m0Probe material|plain|custom|close` 驱动原生浮层样机。
+    this.noteM0Probe(want);
     // 系统深浅色：UiProbe 开窗前读它，未手选主题时 Slint 窗口跟随系统（r144）。
     this.noteSystemTheme(this.context.config);
     // 系统字体缩放（r145）：同一时刻记下 fontSizeScale，UiProbe 开窗前送进 Slint。
@@ -43,6 +51,21 @@ export default class EntryAbility extends UIAbility {
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onNewWant');
     this.noteProjectFromWant(want);
+    this.noteM0Probe(want);
+  }
+
+  // Phase 6 M0：把浮层样机请求转给 UiProbe（和 themeFollowTest 同一手法）。
+  private noteM0Probe(want: Want): void {
+    const raw = want.parameters?.['m0Probe'];
+    if (raw === undefined || raw === null) {
+      return;
+    }
+    const value = String(raw);
+    if (value.length === 0) {
+      return;
+    }
+    AppStorage.setOrCreate<string>('m0Probe', value);
+    hilog.info(DOMAIN, 'testTag', '%{public}s', `m0 probe requested: ${value}`);
   }
 
   // 卡片把工程路径放在 want.parameters.projectPath；UiProbe 开窗后消费，
@@ -124,10 +147,80 @@ export default class EntryAbility extends UIAbility {
     try {
       const mainWindow = windowStage.getMainWindowSync();
       mainWindow.setWindowLayoutFullScreen(true);
-      mainWindow.setWindowSystemBarEnable([]);
-      hilog.info(DOMAIN, 'testTag', 'full screen layout enabled');
+      // r166：状态栏回来了（图五要求）。仍然保持「全屏布局」，内容画到状态栏
+      // 底下，再靠避让区把顶栏推下来——这才是鸿蒙的沉浸式，而不是把状态栏
+      // 挡住。导航条继续隐藏（平板横屏用不着）。
+      mainWindow.setWindowSystemBarEnable(['status']);
+      // 状态栏图标颜色：浅色界面用深色字，深色界面用白字。主题在 Rust 里，
+      // 这里先按系统当前深浅给一版，之后 UiProbe 每次主题变化会再调
+      // `applyStatusBarTone` 覆写。
+      this.applyStatusBarTone(mainWindow, 'dark');
+      hilog.info(DOMAIN, 'testTag', 'full screen layout enabled, status bar shown');
+      // 刘海/挖孔（r151）：全屏后读一次避让区，并跟着窗口变化更新。
+      this.noteSafeArea(mainWindow);
+      mainWindow.on('avoidAreaChange', () => this.noteSafeArea(mainWindow));
     } catch (err) {
       hilog.error(DOMAIN, 'testTag', 'Failed to enable full screen. Cause: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  /// 状态栏图标色（r166）：'dark' 界面 → 白字；'light' 界面 → 深色字。
+  /// UiProbe 在主题快照变化时调它，保证深浅切换后状态栏仍然可读。
+  applyStatusBarTone(win: window.Window, tone: string): void {
+    try {
+      const dark = tone === 'dark';
+      win.setWindowSystemBarProperties({
+        statusBarColor: '#00000000',
+        statusBarContentColor: dark ? '#FFFFFFFF' : '#FF1A1A1C',
+        navigationBarColor: '#00000000',
+        navigationBarContentColor: dark ? '#FFFFFFFF' : '#FF1A1A1C'
+      });
+      hilog.info(DOMAIN, 'testTag', '%{public}s', `status bar tone ${tone}`);
+    } catch (err) {
+      hilog.error(DOMAIN, 'testTag', 'Failed to set system bar properties. Cause: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  // 把窗口避让区的顶部高度（物理 px）放进 AppStorage。UiProbe 开窗前把它交给
+  // Slint 根组件；无刘海设备读到 0，界面布局与之前一致（r151）。
+  // r152：连同刘海的横向位置与宽度一起送上——标题栏靠它把项目名挪到刘海
+  // 左边或右边，而不是把整个界面往下顶。
+  private noteSafeArea(win: window.Window): void {
+    try {
+      let top = 0;
+      let left = 0;
+      let width = 0;
+      try {
+        const cutout = win.getWindowAvoidAreaIgnoringVisibility(window.AvoidAreaType.TYPE_CUTOUT);
+        top = cutout.topRect.height;
+        left = cutout.topRect.left;
+        width = cutout.topRect.width;
+      } catch (err) {
+        const cutout = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT);
+        top = cutout.topRect.height;
+        left = cutout.topRect.left;
+        width = cutout.topRect.width;
+      }
+      if (!(top > 0)) {
+        // r166：状态栏现在可见了，避让区顶部就是状态栏（+ 挖孔）的高度，
+        // 不再按「≤ 24vp 才当挖孔」过滤——那套是状态栏隐藏时的权宜。
+        // 但 TYPE_SYSTEM 的 topRect 是**整条状态栏**，不是挖孔：横向位置和
+        // 宽度不能当刘海几何用，否则 Slint 标题条会在中间画出一块假的挖孔
+        // 占位（r166 真机看到项目名左边那坨灰块）。
+        const system = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+        top = system.topRect.height;
+        left = 0;
+        width = 0;
+      }
+      const px = Math.max(0, Math.round(top));
+      const notchLeft = Math.max(0, Math.round(left));
+      const notchWidth = Math.max(0, Math.round(width));
+      AppStorage.setOrCreate<number>('safeAreaTopPx', px);
+      AppStorage.setOrCreate<number>('safeAreaNotchLeftPx', notchLeft);
+      AppStorage.setOrCreate<number>('safeAreaNotchWidthPx', notchWidth);
+      hilog.info(DOMAIN, 'testTag', '%{public}s', `safe area top: ${px}px, cutout ${notchLeft}+${notchWidth}px`);
+    } catch (err) {
+      hilog.error(DOMAIN, 'testTag', 'Failed to read avoid area. Cause: %{public}s', JSON.stringify(err));
     }
   }
 

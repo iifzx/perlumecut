@@ -45,6 +45,13 @@ export global Editor {
     in-out property <[SeatBox]> seats;
     in-out property <[DockDivider]> dividers;
 
+    /// Whether the text-to-speech surfaces are shown: the tray's Speak
+    /// tool, the phone bar's, the File menu's row, Settings › Speech, and
+    /// the Voices shelf. The sheet, the pane and the engine stay in the
+    /// build either way; this only hides the ways in (see SPEECH_UI in
+    /// lib.rs, which the store build leaves false).
+    in-out property <bool> speech-visible: false;
+
     /// The workspace's own box, on the way *up*. Rust lays out in pixels
     /// because the minimum a pane may be squeezed to is a number of pixels,
     /// and it cannot know the window's size any other way.

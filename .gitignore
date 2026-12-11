@@ -39,6 +39,25 @@ projects/prebuilt/
 **/*.zip
 **/*.7z
 
+# Signing material: certificates, profiles, keystores, local signing config.
+# Never publish these; only the certificate is public, the private key is not.
+projects/signature/
+*.p12
+*.cer
+*.p7b
+*.csr
+*.keystore
+*.jks
+local.properties
+**/local.properties
+
+# Local verification captures and shell snapshots.
+verify/
+.shots/
+projects/ui-shots/
+*.bak
+*.orig
+
 # Editor and tool droppings.
 *.log
 **/*.log

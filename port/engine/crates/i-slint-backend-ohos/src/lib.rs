@@ -28,9 +28,10 @@ use i_slint_core::api::{PhysicalSize, Window};
 use i_slint_core::input::{InternalKeyEvent, KeyEvent, KeyEventType, key_codes::Key};
 use i_slint_core::item_tree::ItemRc;
 use i_slint_core::items::InputType;
+use i_slint_core::lengths::PhysicalEdges;
 use i_slint_core::platform::{Platform, PlatformError, WindowEvent};
 use i_slint_core::window::{
-    InputMethodProperties, InputMethodRequest, WindowAdapter, WindowAdapterInternal,
+    InputMethodProperties, InputMethodRequest, WindowAdapter, WindowAdapterInternal, WindowInner,
 };
 use i_slint_renderer_software::{
     LineBufferProvider, PhysicalRegion, PremultipliedRgbaColor, RepaintBufferType, SoftwareRenderer,
@@ -41,6 +42,55 @@ pub mod native_window;
 
 /// 事件循环退出标志（XComponent 销毁或 ArkTS 主动关闭时置位）。
 static QUIT: AtomicBool = AtomicBool::new(false);
+
+/// 系统避让区（刘海/挖孔、状态栏）的物理像素内边距，由 ArkTS 在开窗前送入。
+/// Slint 会把 `WindowItem.safe_area_insets` 交给根组件，`app.slint` 已经用它给
+/// 标题栏和内容让位（`root.safe-area-insets`）。
+static SAFE_TOP_PX: AtomicU32 = AtomicU32::new(0);
+static SAFE_RIGHT_PX: AtomicU32 = AtomicU32::new(0);
+static SAFE_BOTTOM_PX: AtomicU32 = AtomicU32::new(0);
+static SAFE_LEFT_PX: AtomicU32 = AtomicU32::new(0);
+
+/// 避让区变过：事件循环下一轮把它写回 Slint 根组件并重绘。
+static SAFE_INSETS_DIRTY: AtomicBool = AtomicBool::new(false);
+
+fn px_to_u32(value: f32) -> u32 {
+    if value.is_finite() && value > 0.0 {
+        value.min(8192.0).round() as u32
+    } else {
+        0
+    }
+}
+
+/// 设置窗口避让区，单位是物理像素（ArkTS `window.AvoidArea` 就是 px）。
+pub fn set_safe_insets(top: f32, right: f32, bottom: f32, left: f32) {
+    SAFE_TOP_PX.store(px_to_u32(top), Ordering::Relaxed);
+    SAFE_RIGHT_PX.store(px_to_u32(right), Ordering::Relaxed);
+    SAFE_BOTTOM_PX.store(px_to_u32(bottom), Ordering::Relaxed);
+    SAFE_LEFT_PX.store(px_to_u32(left), Ordering::Relaxed);
+    SAFE_INSETS_DIRTY.store(true, Ordering::Relaxed);
+    input::wake();
+}
+
+pub(crate) fn safe_area_insets() -> PhysicalEdges {
+    PhysicalEdges {
+        top: SAFE_TOP_PX.load(Ordering::Relaxed) as i32,
+        bottom: SAFE_BOTTOM_PX.load(Ordering::Relaxed) as i32,
+        left: SAFE_LEFT_PX.load(Ordering::Relaxed) as i32,
+        right: SAFE_RIGHT_PX.load(Ordering::Relaxed) as i32,
+    }
+}
+
+pub(crate) fn take_safe_area_dirty() -> bool {
+    SAFE_INSETS_DIRTY.swap(false, Ordering::Relaxed)
+}
+
+/// 把当前避让区写进 Slint 根组件（布局会立刻按新内边距重排）。
+pub(crate) fn apply_safe_area_insets(window: &Window) {
+    let inset = safe_area_insets().to_logical(window.scale_factor());
+    WindowInner::from_pub(window).set_window_item_safe_area(inset);
+    window.request_redraw();
+}
 
 /// surface 的物理/逻辑比例（触摸坐标换算与 IME 光标矩形）。
 /// 内部光栅化降分辨率时它会与 Slint 的 `scale_factor` 不同，必须分开。
@@ -359,6 +409,10 @@ impl WindowAdapterInternal for OhosWindow {
     fn handle_focus_change(&self, _old: Option<ItemRc>, new: Option<ItemRc>) {
         clear_ime_on_blur(&self.active_ime, &self.ime_handler, new.is_some());
     }
+
+    fn safe_area_inset(&self) -> PhysicalEdges {
+        safe_area_insets()
+    }
 }
 
 impl Backend {
@@ -593,6 +647,9 @@ impl Platform for OhosPlatform {
         QUIT.store(false, Ordering::Relaxed);
         loop {
             apply_pending_resize(&self.window);
+            if take_safe_area_dirty() {
+                apply_safe_area_insets(&self.window.window);
+            }
             dispatch_input(&self.window);
             i_slint_core::platform::update_timers_and_animations();
             let callbacks: Vec<_> = self

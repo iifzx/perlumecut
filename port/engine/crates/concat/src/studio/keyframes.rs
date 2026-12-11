@@ -2045,6 +2045,12 @@ impl Studio {
             same_settings,
             |data| app.set_settings(data),
         );
+        set_changed(
+            app.get_info(),
+            self.info.data(self),
+            same_info,
+            |data| app.set_info(data),
+        );
         sync(&models.transcribers, self.settings.transcriber_rows());
         sync(&models.voices, self.settings.voice_rows());
         sync(&models.versions, self.settings.version_rows());
@@ -2148,15 +2154,23 @@ impl Studio {
         sync(&models.voices_builtin, builtin);
         sync(&models.voice_styles, styles);
         app.global::<crate::ui::Sounds>().set_voices_ready(ready);
+        app.global::<crate::ui::Sounds>()
+            .set_speech_visible(crate::SPEECH_UI);
         self.publish_source(app);
         sync(&models.voiceover_devices, self.voiceover.device_rows());
         app.set_voiceover(self.voiceover.data(self));
         editor.set_recording(self.voiceover.recording());
         editor.set_captions_open(self.captions.open || self.captions.shown);
-        editor.set_speech_open(self.speech.open);
+        editor.set_speech_open(self.speech.open && crate::SPEECH_UI);
+        editor.set_speech_visible(crate::SPEECH_UI);
         editor.set_voiceover_open(self.voiceover.is_open());
 
-        let bar = self.menu_bar();
+        let mut bar = self.menu_bar();
+        // The store build leaves the text-to-speech row out of File: the
+        // sheet and its engine stay, but nothing on screen offers it.
+        if !crate::SPEECH_UI {
+            bar.retain(|row| row.id != "speech");
+        }
         app.set_app_menu_height(Self::menu_height(&bar));
         sync(&models.bar, bar);
         app.set_app_menu_token(self.menu_bar_token);
@@ -2554,6 +2568,12 @@ impl Studio {
     }
 
     fn menu_bar(&self) -> Vec<MenuItemData> {
+        self.menu_rows(self.open_menu)
+    }
+
+    /// One of the three menus by index, built whether or not it is open:
+    /// the native title bar draws all of them at once (Phase 6 M2-b).
+    pub fn menu_rows(&self, index: i32) -> Vec<MenuItemData> {
         let row =
             |id: &str, label: String, glyph: Glyph, shortcut: &str, enabled: bool| MenuItemData {
                 id: id.into(),
@@ -2592,7 +2612,7 @@ impl Studio {
         });
         let has_selection_media = !self.media.selected.is_empty();
 
-        match self.open_menu {
+        match index {
             0 => vec![
                 row(
                     "add-selected",
@@ -2818,6 +2838,96 @@ impl Studio {
                 ),
             ],
             _ => Vec::new(),
+        }
+    }
+
+    /// One row picked from the title-bar menus, by the pointer or by the
+    /// native shell's bar. Both roads land here so the two cannot drift.
+    /// `close-window` - the desktop window's own verb - stays in `lib.rs`,
+    /// where the window is.
+    pub fn menu_action(&mut self, action: &str) {
+        use crate::panes::export::ExportMsg;
+        use crate::panes::media_bin::MediaMsg;
+        use crate::panes::settings::SettingsMsg;
+        use crate::panes::speech::SpeechMsg;
+        use crate::panes::start::StartMsg;
+        use crate::panes::timeline::TimelineMsg;
+        use crate::panes::Msg;
+
+        // The edits a row makes say they were asked from the menu, unless
+        // a shortcut came in through here first.
+        let _asked = Asked::by("menu");
+        self.open_menu = -1;
+        match action {
+            "add-selected" => self.handle(Msg::Media(MediaMsg::AddSelectedAtPlayhead)),
+            // The launch screen's own verb, from the menu bar: the picker,
+            // the check and the notice are all one implementation in
+            // panes/start.rs, so the two cannot drift into disagreeing
+            // about what a project folder is.
+            "open" => self.handle(Msg::Start(StartMsg::Open)),
+            // Asked with the studio unborrowed - it is borrowed for this
+            // whole match - and on a turn of its own; see
+            // `host::after_dialog`.
+            "import" => crate::host::pick_files_then(
+                t("lib.importMedia"),
+                None,
+                |studio, _, _, paths| studio.handle(Msg::Media(MediaMsg::Import(paths))),
+            ),
+            "export" => self.handle(Msg::Export(ExportMsg::Open)),
+            "template" => self.save_template(),
+            "speech" if crate::SPEECH_UI => self.handle(Msg::Speech(SpeechMsg::Open)),
+            "clear-cache" => self.clear_project_cache(),
+            "settings" => self.handle(Msg::Settings(SettingsMsg::Open)),
+            "close-project" => {
+                // Back to the launch screen, not out of the app: a failed
+                // save keeps the project open and the notice lands it on
+                // screen.
+                let _ = self.close_project();
+            }
+            "undo" => self.undo(),
+            "redo" => self.redo(),
+            "snap" => self.handle(Msg::Timeline(TimelineMsg::SnapToggled)),
+            "pan" => {
+                let on = !self.lanes.pan_mode;
+                self.handle(Msg::Timeline(TimelineMsg::PanChanged(on)));
+            }
+            "preview-axis" => {
+                let on = !self.prefs.preview_axis;
+                self.handle(Msg::Timeline(TimelineMsg::PreviewAxisChanged(on)));
+            }
+            "magnetic" => self.handle(Msg::Timeline(TimelineMsg::MagneticToggled)),
+            "linkage" => {
+                let on = !self.timeline().linkage;
+                self.handle(Msg::Timeline(TimelineMsg::LinkageChanged(on)));
+            }
+            "sort-added" => self.handle(Msg::Media(MediaMsg::SortChanged(0))),
+            "sort-name" => self.handle(Msg::Media(MediaMsg::SortChanged(1))),
+            "sort-kind" => self.handle(Msg::Media(MediaMsg::SortChanged(2))),
+            "zoom-in" => self.handle(Msg::Timeline(TimelineMsg::ZoomIn)),
+            "zoom-out" => self.handle(Msg::Timeline(TimelineMsg::ZoomOut)),
+            "start" => {
+                self.pause();
+                self.seek(0.0);
+            }
+            "end" => {
+                self.pause();
+                let end = self.duration();
+                self.seek(end);
+            }
+            edit @ ("prev-edit" | "next-edit") => {
+                self.pause();
+                let at = self.edit_point(edit == "next-edit");
+                self.seek(at);
+            }
+            "delete" => self.delete_selected(),
+            // The selected clips, as the tray's button splits, or everything
+            // under the playhead when none is.
+            "split" => {
+                let at = self.playhead;
+                self.split_at(at, true);
+            }
+            "save" => self.save(true),
+            _ => {}
         }
     }
 

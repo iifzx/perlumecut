@@ -792,9 +792,18 @@ pub fn native_key_event(event_type: i32, code: i32, timestamp_ns: i64) {
 }
 
 pub fn arkts_key_event(event_type: i32, code: i32, timestamp_ns: i64) {
-    let Some(code) = key_code_from_arkts(code) else {
-        log::info!("concat-ohos input arkts unmapped: code={code}");
-        return;
+    // ArkUI on API 26 hands the page OHOS key codes (A=2017, Delete=2071,
+    // Control=2072). Older callers still pass the logical 1..=100 codes;
+    // both are accepted now, otherwise the pre-IME path dropped every
+    // physical shortcut as `unmapped` (r160).
+    let code = if (2000..=2999).contains(&code) {
+        code
+    } else {
+        let Some(mapped) = key_code_from_arkts(code) else {
+            log::info!("concat-ohos input arkts unmapped: code={code}");
+            return;
+        };
+        mapped
     };
     key_event("arkts", event_type, code, timestamp_ns);
 }

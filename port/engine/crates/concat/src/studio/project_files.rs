@@ -513,6 +513,11 @@ impl Studio {
                 pane.update(msg, self);
                 self.settings = pane;
             }
+            crate::panes::Msg::Info(msg) => {
+                let mut pane = std::mem::take(&mut self.info);
+                pane.update(msg, self);
+                self.info = pane;
+            }
             crate::panes::Msg::Captions(msg) => {
                 let mut pane = std::mem::take(&mut self.captions);
                 pane.update(msg, self);

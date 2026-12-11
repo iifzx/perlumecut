@@ -465,6 +465,15 @@ pub(crate) fn home_folder(name: &str) -> String {
         .unwrap_or_default()
 }
 
+impl Studio {
+    /// How long the edit in a recent project runs, when it has been measured.
+    /// The launch screen's cards print it under the name; the native home
+    /// reads the same number rather than measuring the project a second time.
+    pub fn recent_length_seconds(&self, path: &str) -> Option<f64> {
+        self.lengths.get(path).copied().flatten()
+    }
+}
+
 /// Which edge of a clip a trim has hold of.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Edge {
@@ -999,6 +1008,7 @@ same_with_models! {
     same_key_row: crate::ui::KeyRowData => keys;
     same_export: crate::ui::ExportData => resolutions, rates, rate_details;
     same_settings: crate::ui::SettingsData => shortcuts;
+    same_info: crate::ui::InfoData => chapters, sections;
     same_relink: crate::ui::RelinkData => items;
     same_start: crate::ui::StartData => rate_options;
     same_captions: crate::ui::CaptionsSheetData => sources;
@@ -1096,6 +1106,9 @@ pub struct Studio {
     // ── the sheets and menus ──
     pub export: crate::panes::export::ExportPane,
     pub settings: crate::panes::settings::SettingsPane,
+    /// The guide and the feedback page: built into the window, not the
+    /// website.
+    pub info: crate::panes::info::InfoPane,
     pub relink: crate::panes::relink::RelinkPane,
     /// The notice that part of the project cannot be shown, held back while
     /// the relink dialog the same open raised is up; raised when it closes.
@@ -3100,9 +3113,43 @@ impl Studio {
             concat_host::logs::set_level(level);
         }
         // The words first, so everything published from here on is in
-        // the remembered language - or, on a first run, the device's own.
-        if prefs.locale.is_none() {
+        // the remembered language - or, until the person picks one in
+        // Settings, the device's own. A file from before `localeChosen`
+        // was written keeps the language it holds as a choice, with one
+        // exception: the other Chinese standard where the device asks for
+        // this one is the old locale mapping's doing (zh-Hans-HK used to
+        // answer to the Traditional file), not a choice, so it is settled
+        // along with the field.
+        let settled = prefs.locale_chosen.is_none();
+        if settled {
+            let device = i18n::device_default();
+            prefs.locale_chosen = Some(match prefs.locale.as_deref() {
+                None => false,
+                Some(stored)
+                    if matches!(
+                        (stored, device.as_str()),
+                        ("zh-Hans", "zh-TW") | ("zh-TW", "zh-Hans")
+                    ) =>
+                {
+                    false
+                }
+                Some(_) => true,
+            });
+        }
+        if prefs.locale_chosen != Some(true) {
             prefs.locale = Some(i18n::device_default());
+        }
+        if settled {
+            log::info!(
+                "start: the interface is {} ({})",
+                prefs.locale.as_deref().unwrap_or(i18n::ENGLISH),
+                if prefs.locale_chosen == Some(true) {
+                    "chosen"
+                } else {
+                    "the device's"
+                }
+            );
+            prefs.save(&host.dirs);
         }
         i18n::select(prefs.locale.as_deref().unwrap_or(i18n::ENGLISH), &host.dirs);
         let languages = i18n::languages(&host.dirs);
@@ -3143,6 +3190,7 @@ impl Studio {
             monitor: crate::panes::monitor::MonitorPane::default(),
             export: Default::default(),
             settings: crate::panes::settings::SettingsPane::default(),
+            info: crate::panes::info::InfoPane::default(),
             relink: crate::panes::relink::RelinkPane::default(),
             unread_pending: None,
             confirm: None,
@@ -3749,7 +3797,7 @@ mod tests {
     fn home_folder_is_under_home_with_native_separators() {
         let home = std::env::home_dir().expect("a home directory");
         let folder = std::path::PathBuf::from(home_folder("Desktop/Concat"));
-        assert_eq!(folder, home.join("Desktop").join("Concat"));
+        assert_eq!(folder, home.join("Desktop").join("PerlumeCut"));
         #[cfg(windows)]
         assert!(!folder.to_string_lossy().contains('/'));
     }

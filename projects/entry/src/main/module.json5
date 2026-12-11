@@ -10,6 +10,13 @@
     "deliveryWithInstall": true,
     "installationFree": false,
     "pages": "$profile:main_pages",
+    // HarmonyOS 7 沉浸光感（Phase 6 M0）：应用级开启，弹窗/菜单/Select/Toggle 默认吃系统材质。
+    "metadata": [
+      {
+        "name": "ohos.arkui.UIMaterial.state",
+        "value": "enable"
+      }
+    ],
     "requestPermissions": [
       {
         "name": "ohos.permission.INTERNET"

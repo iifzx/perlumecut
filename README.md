@@ -5,6 +5,8 @@
 媒体读写在 Rust 侧直通 OHOS 的编解码、文件与音频接口。
 
 仓库目前**私有**，上架准备中；按 AGPL-3.0-or-later 发布，公开后源码与商店版本一一对应。
+AppGallery 的提交材料（文案、截图、图标、隐私政策、签名步骤、检查清单）在
+[`dist/agc-perlumecut/`](dist/agc-perlumecut/)。
 
 ## 仓库结构
 
@@ -13,7 +15,7 @@
 | `port/engine/` | Rust 工作区。`crates/concat` 是官方引擎与全部 UI（Slint），`crates/concat-harmony`、`crates/concat-ohos` 是两个 napi cdylib 入口，`patches/` 是 ohos 适配的 crate 补丁（cpal 音频宿主、fontique 系统字体、软件渲染器等） |
 | `port/hap-integration/` | 早期 HAP 集成暂存区与对接说明 |
 | `projects/` | DevEco Studio 工程（ArkTS 壳、XComponent、权限、图标与安装包配置） |
-| `docs/` | 138 篇移植日志，按阶段编号（架构评估 → 工具链 → FFmpeg → 引擎上机 → 硬编解码 → 预览 → 特效 → 上架） |
+| `docs/` | 156 篇移植日志，按阶段编号（架构评估 → 工具链 → FFmpeg → 引擎上机 → 硬编解码 → 预览 → 特效 → 上架） |
 | `port/tools/` | 交叉构建与真机脚本：`ffmpeg-ohos.sh`、`build-whisper-ohos.sh`、`ohos-toolchain.cmake`、各轮 `drive*.ps1` 回归驱动 |
 | `port/assets/` | 图标与术语表 |
 
@@ -41,6 +43,8 @@ OHOS NDK（脚本默认 `D:/ohos-ndk`）、Git Bash、cmake + ninja。
    `cargo build -p concat-harmony -p concat-ohos --target aarch64-unknown-linux-ohos --profile app`，
    把 `libconcat_harmony.so` 与 `libconcat_ohos.so` 拷进 `projects/prebuilt/`。
 4. **HAP**：DevEco 打开 `projects/`，`hvigorw assembleHap`，或直接 Run 到设备。
+   本机也装了 DevEco CLI（`devecocli`），命令行方便时可以用 `devecocli build` / `devecocli run`，
+   构建、装包、抓日志一条命令；换机器没装的话 `npm i -g @deveco/deveco-cli@stable`。
 
 细节与坑位都在 `docs/`：工具链见 `docs/02`，FFmpeg 见 `docs/03`，引擎上机见 `docs/04`，硬编解码见 `docs/06`。
 

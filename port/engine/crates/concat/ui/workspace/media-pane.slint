@@ -2048,7 +2048,10 @@ export component MediaPane inherits Rectangle {
                         x: 0;
                         height: parent.height;
                         glyph: Glyph.chevron-left;
-                        fade: @linear-gradient(90deg, Theme.panel 60%, transparent);
+                        // 淡出的另一端必须是**同色透明**：`transparent` 是
+                        // rgba(0,0,0,0)，Slint 在非预乘空间插值，会从 panel
+                        // 经深灰掉到黑，画出来是一根灰竖条（r166，图二红圈）。
+                        fade: @linear-gradient(90deg, Theme.panel 30%, Theme.panel.with-alpha(0) 100%);
                         clicked => {
                             strip.content-x = Math.min(0px, strip.content-x + strip.width * 0.6);
                         }
@@ -2057,7 +2060,7 @@ export component MediaPane inherits Rectangle {
                         x: parent.width - self.width;
                         height: parent.height;
                         glyph: Glyph.chevron-right;
-                        fade: @linear-gradient(270deg, Theme.panel 60%, transparent);
+                        fade: @linear-gradient(270deg, Theme.panel 30%, Theme.panel.with-alpha(0) 100%);
                         clicked => {
                             strip.content-x = Math.max(root.strip-floor, strip.content-x - strip.width * 0.6);
                         }
@@ -2220,20 +2223,20 @@ export component MediaPane inherits Rectangle {
                             current: root.audio-category == 0;
                             clicked => { root.audio-category = 0; }
                         }
-                        CategoryHeading {
+                        if Sounds.speech-visible: CategoryHeading {
                             height: 26px;
                             title: I18n.t("voices.voices");
                             open: root.voices-open;
                             toggled => { root.voices-open = !root.voices-open; }
                         }
-                        if root.voices-open: CategoryRow {
+                        if Sounds.speech-visible && root.voices-open: CategoryRow {
                             height: 24px;
                             label: I18n.t("voices.voices");
                             count: Sounds.voices-saved.length;
                             current: root.audio-category == 10;
                             clicked => { root.audio-category = 10; }
                         }
-                        if root.voices-open: CategoryRow {
+                        if Sounds.speech-visible && root.voices-open: CategoryRow {
                             height: 24px;
                             label: I18n.t("voices.styles");
                             current: root.audio-category == 11;
@@ -2621,7 +2624,7 @@ export component MediaPane inherits Rectangle {
                 // Voices: the user's saved clones and the models' own
                 // speakers, or the styles; a click opens Text to speech
                 // on one.
-                if root.tab == 8 && root.audio-category >= 10: VerticalLayout {
+                if root.tab == 8 && root.audio-category >= 10 && Sounds.speech-visible: VerticalLayout {
                     padding: 8px;
                     spacing: 8px;
 

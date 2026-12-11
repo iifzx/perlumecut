@@ -55,6 +55,9 @@ impl Studio {
         self.publish_lanes(app, models);
         self.publish_chrome(app, models);
         self.publish_dock(app, models);
+        // The native shell's overlays read what the sheets would have shown;
+        // this is the one place that sees the fresh state and the window.
+        crate::shell::publish(self, app);
     }
 
     /// The project's saved state and the toast, and nothing else: what a
@@ -75,6 +78,9 @@ impl Studio {
             kind: self.toast.kind,
             hold: self.toast.hold_ms,
         });
+        // The native bar's saved state is the one thing an autosave changes;
+        // without this it would say "saved" while the project is dirty.
+        crate::shell::publish_chrome(self, app);
     }
 
     pub fn publish_dock(&self, _app: &App, models: &Models) {

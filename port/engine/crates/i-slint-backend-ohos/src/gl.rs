@@ -216,6 +216,10 @@ impl WindowAdapterInternal for GlWindow {
     fn handle_focus_change(&self, _old: Option<ItemRc>, new: Option<ItemRc>) {
         crate::clear_ime_on_blur(&self.active_ime, &self.ime_handler, new.is_some());
     }
+
+    fn safe_area_inset(&self) -> i_slint_core::lengths::PhysicalEdges {
+        crate::safe_area_insets()
+    }
 }
 
 struct GlPlatform {
@@ -236,6 +240,9 @@ impl Platform for GlPlatform {
             let (generation, current) = (self.surface_source)();
             self.window.apply_surface(generation, current);
             crate::apply_pending_resize_gl(&self.window);
+            if crate::take_safe_area_dirty() {
+                crate::apply_safe_area_insets(&self.window.window);
+            }
             let input_scale = window_input_scale(self.window.window.scale_factor());
             dispatch_events(&self.window.window, input_scale, &self.window.active_ime);
             i_slint_core::platform::update_timers_and_animations();

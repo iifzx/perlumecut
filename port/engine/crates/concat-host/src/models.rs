@@ -32,19 +32,38 @@ use concat_core::Halt;
 
 use crate::net::Cause;
 
-/// The repository the mirror lives on.
-pub const REPO: &str = "jub0t/Concat";
+/// Addresses the person gave for a model file, each standing in for the
+/// download of the file it is named for. This build ships no model and
+/// offers no address of its own: a model is installed from a file the
+/// person already has (`supply`) or from a URL they typed (this). The app
+/// fetches only what was asked for, checks it against the model's digest,
+/// and keeps it; it never hands itself a source.
+static GIVEN_URLS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 
-/// The release every model is mirrored on.
-///
-/// Bumped only when a model's bytes change - app releases point at it by
-/// name, so an unchanged model is never re-uploaded. Must match `release`
-/// in `models/manifest.toml`; the check script enforces that.
-pub const RELEASE: &str = "models-v1";
+/// Remembers `url` as where to get `file`. Called when the person pastes an
+/// address into a model's import line; the next [`fetch`] of that file tries
+/// it before anything else, and with nothing else in this build, only it.
+pub fn supply_url(file: &str, url: &str) {
+    let url = url.trim();
+    if url.is_empty() {
+        return;
+    }
+    if let Ok(mut held) = GIVEN_URLS.lock() {
+        held.retain(|(name, _)| name != file);
+        held.push((file.to_owned(), url.to_owned()));
+    }
+    log::info!(
+        "models: {file} will be fetched from an address the person gave ({} chars)",
+        url.chars().count()
+    );
+}
 
-/// Where `file` is mirrored: Concat's own release.
-pub fn mirror(file: &str) -> String {
-    format!("https://github.com/{REPO}/releases/download/{RELEASE}/{file}")
+/// The address given for `file`, if one was.
+fn given_url(file: &str) -> Option<String> {
+    GIVEN_URLS
+        .lock()
+        .ok()
+        .and_then(|held| held.iter().find(|(name, _)| name == file).map(|(_, url)| url.clone()))
 }
 
 /// The Audio page's Concat sounds: the list of them, read the first time
@@ -70,39 +89,20 @@ pub fn sound_sources(file: &str) -> Vec<String> {
     ]
 }
 
-/// A Hugging Face repository holding the same mirror, when there is one -
-/// "owner/name". Hugging Face is what hf-mirror.com mirrors in turn, which
-/// is how the models reach the people GitHub's downloads do not. Empty
-/// until the mirror workflow fills one.
-pub const HF_REPO: &str = "";
-
-/// The host that mirrors Hugging Face for mainland China.
-const HF_MIRROR_HOST: &str = "https://hf-mirror.com/";
-
-/// `url`, served by hf-mirror.com instead, for a Hugging Face URL; `None`
-/// for any other host, which that mirror does not carry.
-pub fn hf_mirror(url: &str) -> Option<String> {
-    url.strip_prefix("https://huggingface.co/")
-        .or_else(|| url.strip_prefix("https://hf.co/"))
-        .map(|rest| format!("{HF_MIRROR_HOST}{rest}"))
-}
-
-/// Which source a download tries first. The rest still follow: a
-/// preference is where to look first, never the only place to look.
+/// What a download used to look at first. Nothing is fetched from a
+/// built-in source any more - a model comes from the person's own file or
+/// the address they gave - so the preference survives only for preference
+/// files and Settings pages written before that, where its sole remaining
+/// effect is the custom base.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum SourcePreference {
-    /// Concat's mirror, then Hugging Face, then upstream, then hf-mirror.
     #[default]
     Auto,
-    /// Concat's own release first.
     Mirror,
-    /// hf-mirror.com first: for mainland China, where GitHub's downloads
-    /// crawl and huggingface.co needs a VPN, and hf-mirror.com does not.
     HfMirror,
-    /// The third party each model was mirrored from, first.
     Upstream,
     /// A base URL of one's own, with the model's file name appended: a
-    /// corporate mirror, a self-hosted copy.
+    /// corporate mirror, a self-hosted copy. The one a download still uses.
     Custom,
 }
 
@@ -181,6 +181,11 @@ pub fn preference() -> (SourcePreference, String) {
 /// a region that cannot see it - should cost a retry rather than a
 /// feature, and the bytes are checked against the same digest whichever
 /// source they came from.
+/// Where to try for `file`, in order: the address the person gave for it,
+/// then the base they set in Settings, if any. An empty list means there is
+/// nowhere to look - the app does not offer a model, the person brings it.
+/// The bytes are checked against the model's digest whichever source they
+/// came from, so a wrong file is refused at the door.
 pub fn sources(file: &str, upstream: &str) -> Vec<String> {
     let (preference, custom_base) = preference();
     sources_for(file, upstream, preference, &custom_base)
@@ -189,39 +194,24 @@ pub fn sources(file: &str, upstream: &str) -> Vec<String> {
 fn sources_for(
     file: &str,
     upstream: &str,
-    preference: SourcePreference,
+    _preference: SourcePreference,
     custom_base: &str,
 ) -> Vec<String> {
-    let github = mirror(file);
-    let hugging_face = (!HF_REPO.is_empty())
-        .then(|| format!("https://huggingface.co/{HF_REPO}/resolve/main/{file}"));
-    let custom = (!custom_base.is_empty()).then(|| format!("{custom_base}/{file}"));
-    // hf-mirror carries whatever Hugging Face does: our own repository
-    // there, and any upstream that lives there.
-    let hf_mirrored: Vec<String> = hugging_face
-        .iter()
-        .map(String::as_str)
-        .chain(std::iter::once(upstream))
-        .filter_map(hf_mirror)
-        .collect();
-
+    // `upstream` is kept in the signature because every model table still
+    // names where its file came from, and that is a fact worth keeping even
+    // when this build does not fetch it: it is what the import line tells a
+    // person to look for.
+    let _ = upstream;
     let mut ordered: Vec<String> = Vec::new();
-    let mut push = |url: String| {
-        if !url.is_empty() && !ordered.contains(&url) {
+    if let Some(url) = given_url(file) {
+        ordered.push(url);
+    }
+    if !custom_base.is_empty() {
+        let url = format!("{custom_base}/{file}");
+        if !ordered.contains(&url) {
             ordered.push(url);
         }
-    };
-    match preference {
-        SourcePreference::Auto | SourcePreference::Mirror => {}
-        SourcePreference::HfMirror => hf_mirrored.iter().cloned().for_each(&mut push),
-        SourcePreference::Upstream => push(upstream.to_owned()),
-        SourcePreference::Custom => custom.iter().cloned().for_each(&mut push),
     }
-    push(github);
-    hugging_face.iter().cloned().for_each(&mut push);
-    push(upstream.to_owned());
-    hf_mirrored.iter().cloned().for_each(&mut push);
-    custom.iter().cloned().for_each(&mut push);
     ordered
 }
 
@@ -687,64 +677,52 @@ fn hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
+    /// Nothing this build can name is a source: a model arrives only from
+    /// the address the person gave for it, or from the base they set.
     #[test]
-    fn the_mirror_comes_before_upstream() {
-        let list = sources_for(
-            "model.onnx",
-            "https://elsewhere.example/model.onnx",
+    fn a_model_is_fetched_only_from_where_the_person_says() {
+        let file = "nothing-ships-here.onnx";
+        let nothing = sources_for(
+            file,
+            "https://upstream.example/nothing-ships-here.onnx",
             SourcePreference::Auto,
             "",
         );
-        assert_eq!(
-            list[0],
-            format!("https://github.com/{REPO}/releases/download/{RELEASE}/model.onnx")
+        assert!(
+            nothing.is_empty(),
+            "no built-in source survives: {nothing:?}"
         );
-        assert_eq!(list[1], "https://elsewhere.example/model.onnx");
-        assert_eq!(
-            list.len(),
-            2,
-            "nothing else holds a file from an unmirrored host"
+
+        supply_url(file, "https://person.example/nothing-ships-here.onnx");
+        let given = sources_for(
+            file,
+            "https://upstream.example/nothing-ships-here.onnx",
+            SourcePreference::Auto,
+            "",
         );
+        assert_eq!(given, vec!["https://person.example/nothing-ships-here.onnx"]);
     }
 
     #[test]
-    fn a_hugging_face_upstream_is_also_offered_through_hf_mirror() {
-        let upstream = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin";
-        let list = sources_for("ggml-tiny.bin", upstream, SourcePreference::Auto, "");
-        assert_eq!(list.len(), 3);
-        assert_eq!(list[1], upstream);
-        assert_eq!(
-            list[2],
-            "https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin"
-        );
-        // and first, when that is the preference
-        let list = sources_for("ggml-tiny.bin", upstream, SourcePreference::HfMirror, "");
-        assert!(list[0].starts_with("https://hf-mirror.com/"));
-        assert_eq!(list.len(), 3);
-        assert_eq!(hf_mirror("https://github.com/x/y"), None);
-    }
-
-    #[test]
-    fn a_custom_base_leads_when_asked_and_trails_otherwise() {
+    fn a_custom_base_trails_the_persons_address() {
+        let file = "given-and-base.onnx";
+        supply_url(file, "https://person.example/given-and-base.onnx");
         let list = sources_for(
-            "model.onnx",
-            "https://elsewhere.example/model.onnx",
+            file,
+            "https://upstream.example/given-and-base.onnx",
             SourcePreference::Custom,
             "https://models.example/concat",
         );
-        assert_eq!(list[0], "https://models.example/concat/model.onnx");
-        assert_eq!(list.len(), 3);
-        let list = sources_for(
-            "model.onnx",
-            "https://elsewhere.example/model.onnx",
-            SourcePreference::Upstream,
-            "https://models.example/concat",
+        assert_eq!(
+            list,
+            vec![
+                "https://person.example/given-and-base.onnx".to_string(),
+                "https://models.example/concat/given-and-base.onnx".to_string()
+            ]
         );
-        assert_eq!(list[0], "https://elsewhere.example/model.onnx");
-        assert_eq!(list[2], "https://models.example/concat/model.onnx");
-        // a custom preference with no base is a plain automatic
-        let list = sources_for("m", "https://u.example/m", SourcePreference::Custom, "");
-        assert_eq!(list.len(), 2);
+        // a custom preference with no base and no address is empty
+        let none = sources_for("plain.onnx", "https://u.example/m", SourcePreference::Custom, "");
+        assert!(none.is_empty());
     }
 
     #[test]

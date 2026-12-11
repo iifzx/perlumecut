@@ -364,7 +364,7 @@ export component TimelineTabs inherits Rectangle {
             y: 0;
             width: 14px;
             height: parent.height - 1px;
-            background: @linear-gradient(90deg, Theme.well 0%, Colors.transparent 100%);
+            background: @linear-gradient(90deg, Theme.well 0%, Theme.well.with-alpha(0) 100%);
         }
 
         if root.at > -root.overflow: Rectangle {
@@ -372,7 +372,7 @@ export component TimelineTabs inherits Rectangle {
             y: 0;
             width: 14px;
             height: parent.height - 1px;
-            background: @linear-gradient(90deg, Colors.transparent 0%, Theme.well 100%);
+            background: @linear-gradient(90deg, Theme.well.with-alpha(0) 0%, Theme.well 100%);
         }
     }
 

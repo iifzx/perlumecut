@@ -1,0 +1,463 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
+
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { Glyph, Icon } from "../icons.slint";
+import { Select } from "select.slint";
+import { Tip } from "tooltip.slint";
+
+// The HarmonyOS window these three pages are read in.
+//
+// Not the edge-to-edge sheet the rest of the app opens: a card that floats
+// over the dimmed window, off the screen's edges by a margin, with the
+// title at its top left and a round close at its top right. Rows sit on it
+// as separate rounded cards, so a page is a short list of things rather
+// than a wall of controls. The shape is HarmonyOS's own - 24-32vp on the
+// window, 16vp on the rows, a pill for anything round - and the colours
+// come from the theme, so the window retones with the editor.
+//
+// The animation is HarmonyOS's too: it fades and rises a little rather
+// than sliding a whole screen up, because it is a window over the work,
+// not a page replacing it.
+export component HarmonySheet inherits Rectangle {
+    in property <bool> open;
+    in property <string> title;
+    /// A mark before the title, when the page has a face of its own.
+    in property <Glyph> glyph: Glyph.none;
+    /// False while a job is running: the × is gone, not disabled.
+    in property <bool> dismissable: true;
+    /// The app's safe-area insets, so a card on a phone stops short of the
+    /// system's bars. The old Sheet took the same four; nothing reads them
+    /// on a desk, where they are zero.
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    in property <length> inset-left;
+    in property <length> inset-right;
+    /// How tall the window may grow. A page of rows wants the full 760; a
+    /// page that is two cards and a note is a small window, and a window
+    /// with half a screen of empty grey under it reads unfinished.
+    in property <length> window-height: 760px;
+
+    callback closed();
+
+    /// The width a page inside the card can use, header padding excluded.
+    /// The pages decide their side column from this rather than from the
+    /// window: a narrow window with a narrow card is a narrow page.
+    out property <length> content-width: root.card-w - 2 * root.gutter;
+    /// Outside gutter between the window's edges and the card.
+    property <length> outer: root.width < 760px ? 12px : 44px;
+    property <length> card-w: Math.max(280px, Math.min(root.width - 2 * root.outer, 980px));
+    property <length> card-h: Math.max(320px, Math.min(root.height - 2 * root.outer
+        - root.inset-top - root.inset-bottom, root.window-height));
+    property <length> gutter: 22px;
+    property <length> head-h: 70px;
+
+    /// 0 while away, 1 while up. Animated rather than switched, so the way
+    /// in and the way out are both seen.
+    property <float> shown: root.open ? 1.0 : 0.0;
+    animate shown { duration: 240ms; easing: cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+    visible: root.open || root.shown > 0.01;
+
+    // ── the window under it, dimmed and out of reach ──
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        background: Theme.scrim;
+        opacity: root.shown;
+
+        TouchArea {
+            mouse-cursor: default;
+            clicked => {
+                if (root.dismissable) {
+                    root.closed();
+                }
+            }
+        }
+    }
+
+    // ── the card ──
+    card := Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.inset-top + (root.height - root.inset-top - root.inset-bottom - self.height) / 2
+            + (1.0 - root.shown) * 18px;
+        width: root.card-w;
+        height: root.card-h;
+        border-radius: Theme.r-window;
+        background: Theme.window;
+        border-width: 1px;
+        border-color: Theme.window-edge;
+        // One soft shadow, cast low: the depth HarmonyOS gives a window.
+        drop-shadow-blur: 56px;
+        drop-shadow-color: #0000003d;
+        drop-shadow-offset-y: 20px;
+        opacity: root.shown;
+
+        // The card is a surface, not a hole: a press that lands on its empty
+        // part must not reach the scrim under it and close the window.
+        TouchArea { mouse-cursor: default; }
+
+        VerticalLayout {
+            // ── header ──
+            Rectangle {
+                height: root.head-h;
+
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 16px;
+                    spacing: 12px;
+
+                    if root.glyph != Glyph.none: VerticalLayout {
+                        alignment: center;
+
+                        Rectangle {
+                            width: 34px;
+                            height: 34px;
+                            border-radius: 10px;
+                            background: Theme.accent-soft;
+
+                            Icon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                glyph: root.glyph;
+                                size: 18px;
+                                tint: Theme.accent;
+                            }
+                        }
+                    }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.title;
+                        color: Theme.fg;
+                        font-size: Theme.fs-window;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    if root.dismissable: VerticalLayout {
+                        alignment: center;
+
+                        Rectangle {
+                            width: 36px;
+                            height: 36px;
+                            border-radius: 18px;
+                            background: shut.has-hover ? Theme.card-hover : Theme.card;
+                            border-width: 1px;
+                            border-color: Theme.window-edge;
+
+                            animate background { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+
+                            Icon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                glyph: Glyph.close;
+                                size: 15px;
+                                tint: shut.has-hover ? Theme.fg : Theme.fg-muted;
+                            }
+
+                            shut := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.closed(); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── the page ──
+            body := Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+
+                VerticalLayout {
+                    @children
+                }
+            }
+        }
+    }
+}
+
+// The switch a HarmonyOS list ends a row with: a 44 × 26 track, its knob on
+// the accent when on. Drawn from `on`, as the section's own switch always
+// was, so the page's data stays the one truth.
+export component HarmonySwitch inherits Rectangle {
+    in property <bool> on;
+
+    callback toggled(on: bool);
+
+    width: 44px;
+    height: 26px;
+    border-radius: 13px;
+    background: root.on ? Theme.accent : Theme.field;
+
+    animate background { duration: 160ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+
+    Rectangle {
+        x: root.on ? parent.width - self.width - 2px : 2px;
+        y: (parent.height - self.height) / 2;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: #ffffff;
+        drop-shadow-blur: 4px;
+        drop-shadow-color: #00000024;
+        drop-shadow-offset-y: 1px;
+
+        animate x { duration: 160ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.on); }
+    }
+}
+
+// A select on a HarmonyOS row: the pill the row wants, and the field's
+// grey under it. The Select is left flat, because its own background is a
+// square on this renderer while the wrapper's radius is not; the wrapper
+// draws the pill and the control's words and chevron sit on it.
+export component HarmonySelect inherits Rectangle {
+    in property <[string]> options;
+    in property <[string]> details;
+    in-out property <int> current;
+    in property <string> placeholder;
+    in property <bool> enabled: true;
+    in property <length> text-size: Theme.fs-body;
+    in property <length> row-h: 34px;
+
+    callback changed(index: int);
+
+    height: 38px;
+    width: Math.max(sel.natural-width, 120px);
+    // One radius and a hairline border: this renderer only walks the rounded
+    // path for a box that has an edge to stroke. Without the border the fill
+    // is laid down as a square, whatever the radius says.
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: Theme.field-hover;
+    background: Theme.field;
+
+    sel := Select {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        flat: true;
+        emphasized: true;
+        // Override the control's own field paint outright: a transparent
+        // trigger lets the pill above be the only thing drawn.
+        background: Colors.transparent;
+        options: root.options;
+        details: root.details;
+        current: root.current;
+        placeholder: root.placeholder;
+        enabled: root.enabled;
+        text-size: root.text-size;
+        row-h: root.row-h;
+        changed(index) => { root.current = index; root.changed(index); }
+    }
+}
+
+// One setting, on a card of its own: the mark and the name at the leading
+// edge, the control at the trailing one, and a body under a hairline when
+// the setting is a group rather than a line. The properties are the old
+// DialogSection's, so a page changes the name it imports and nothing else.
+export component HarmonySection inherits Rectangle {
+    in property <string> title;
+    /// A mark in a soft accent well before the name. HarmonyOS gives every
+    /// row one; a page that has no good mark leaves it out.
+    in property <Glyph> glyph: Glyph.none;
+    /// The paragraph that would otherwise sit under the controls, moved to
+    /// a question mark beside the title: read on hover, out of the way
+    /// otherwise.
+    in property <string> hint;
+    in property <bool> switchable;
+    in property <bool> on;
+    callback switched(on: bool);
+    /// A dropdown at the header's far end, for a row whose one setting is a
+    /// choice.
+    in property <[string]> choices;
+    in property <[string]> choice-details;
+    in property <int> choice;
+    callback chose(index: int);
+    /// The old section's flags. A card carries its own shape and its own
+    /// gap now, so these no longer draw anything; they stay so the pages
+    /// that pass them read as they did.
+    in property <bool> first;
+    in property <bool> ruled: true;
+    in property <bool> open: true;
+
+    min-height: 60px;
+    border-radius: Theme.r-card;
+    background: Theme.card;
+
+    VerticalLayout {
+        // ── the row ──
+        Rectangle {
+            height: 60px;
+
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 12px;
+
+                if root.glyph != Glyph.none: VerticalLayout {
+                    alignment: center;
+
+                    Rectangle {
+                        width: 34px;
+                        height: 34px;
+                        border-radius: 10px;
+                        background: Theme.accent-soft;
+
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: root.glyph;
+                            size: 17px;
+                            tint: Theme.accent;
+                        }
+                    }
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.title;
+                    color: Theme.fg;
+                    font-size: Theme.fs-row;
+                    font-weight: Theme.weight-title;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                if root.hint != "": VerticalLayout {
+                    alignment: center;
+
+                    Rectangle {
+                        width: 20px;
+                        height: 20px;
+
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: Glyph.help;
+                            size: 15px;
+                            tint: mark.has-hover ? Theme.fg : Theme.fg-dim;
+                        }
+
+                        mark := TouchArea { mouse-cursor: help; }
+
+                        Tip {
+                            text: root.hint;
+                            active: mark.has-hover;
+                        }
+                    }
+                }
+
+                if root.choices.length > 0: VerticalLayout {
+                    alignment: center;
+
+                    HarmonySelect {
+                        text-size: Theme.fs-body;
+                        row-h: 34px;
+                        options: root.choices;
+                        details: root.choice-details;
+                        current: root.choice;
+                        changed(index) => { root.chose(index); }
+                    }
+                }
+
+                if root.switchable: VerticalLayout {
+                    alignment: center;
+
+                    HarmonySwitch {
+                        on: root.on;
+                        toggled(on) => { root.switched(on); }
+                    }
+                }
+            }
+        }
+
+        // ── the body ──
+        if root.open: Rectangle {
+            x: 18px;
+            width: parent.width - 36px;
+            height: 1px;
+            background: Theme.line;
+        }
+
+        Rectangle {
+            height: root.open ? body.preferred-height : 0px;
+            clip: true;
+
+            body := VerticalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                padding-top: 14px;
+                padding-bottom: 16px;
+                spacing: 10px;
+
+                @children
+            }
+        }
+    }
+}
+
+// The copy chip a report page puts beside a line it wants copied, in the
+// window's own size rather than the 20px chip the notices use.
+export component HarmonyCopy inherits Rectangle {
+    in property <string> text;
+    property <bool> done;
+
+    height: 34px;
+    min-width: 68px;
+    border-radius: Theme.r-pill;
+    background: touch.has-hover ? Theme.field-hover : Theme.field;
+    border-width: 1px;
+    border-color: Theme.line;
+
+    animate background, border-color { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+
+    hidden := TextInput {
+        x: 0;
+        y: 0;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        text: root.text;
+        read-only: true;
+    }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+
+        Text {
+            text: root.done ? I18n.t("modal.copied") : I18n.t("common.copy");
+            color: root.done ? Theme.green : Theme.fg;
+            font-size: Theme.fs-note;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            hidden.select-all();
+            hidden.copy();
+            root.done = true;
+        }
+    }
+
+    Timer {
+        interval: 1500ms;
+        running: root.done;
+        triggered => { root.done = false; }
+    }
+}

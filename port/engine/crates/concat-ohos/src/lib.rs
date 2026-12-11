@@ -739,6 +739,8 @@ pub fn ui_open_official_gl(surface_id: String, width: u32, height: u32, scale: f
         concat::install_files_picker(Box::new(picker::pick_files));
         // 导出 Browse 选外部目录：成片写完后交给 ArkTS 拷过去（docs/70）。
         concat::install_export_publisher(Box::new(picker::publish_export));
+        // 外部链接：GitHub 卡片与报告页的「在浏览器打开」交给 ArkTS（r152）。
+        concat::install_link_opener(Box::new(picker::open_link));
         // 系统 TTS：官方 speech 引擎的「手机自己的声音」走 Core Speech Kit（r129）。
         tts::install();
         // 旁白录制：官方 record 的麦克风走 ArkTS AudioCapturer（r130）。
@@ -900,6 +902,15 @@ pub fn ui_attach_files_picker(
     callback: napi_ohos::bindgen_prelude::Function<'static>,
 ) -> Result<String> {
     picker::attach_files(callback)
+}
+
+/// 注册 ArkTS 侧的浏览器桥：`platform::open_link` 把地址投给它，
+/// 由 ArkTS 起一个 viewData 的 want（GitHub 卡片、报告页都用）。
+#[napi]
+pub fn ui_attach_link_opener(
+    callback: napi_ohos::bindgen_prelude::Function<'static>,
+) -> Result<String> {
+    picker::attach_link(callback)
 }
 
 /// ArkTS 文件选择器回信：请求 id 与沙箱里的素材副本。
@@ -1193,6 +1204,80 @@ pub fn ui_attach_gallery_saver(callback: Function<'static>) -> Result<String> {
     Ok("ArkTS gallery saver registered".to_string())
 }
 
+/// Phase 6 原生壳：ArkTS 注册 JSON 事件回调，Rust 把浮层的打开/关闭/快照
+/// 推过去（r156）。事件只是文本，ArkTS 解析后画自己的页面。
+type ShellJsArgs = FnArgs<(String,)>;
+type ShellCallback = ThreadsafeFunction<ShellJsArgs, Unknown<'static>, ShellJsArgs, Status, false>;
+
+static SHELL_CALLBACK: Mutex<Option<ShellCallback>> = Mutex::new(None);
+
+#[napi]
+pub fn ui_attach_shell(callback: Function<'static>) -> Result<String> {
+    let callback: ShellCallback = callback
+        .build_threadsafe_function::<ShellJsArgs>()
+        .callee_handled::<false>()
+        .build_callback(|context| Ok(context.value))?;
+    if let Ok(mut slot) = SHELL_CALLBACK.lock() {
+        *slot = Some(callback);
+    }
+    concat::shell::install_emitter(Box::new(|event| {
+        let posted = SHELL_CALLBACK.lock().ok().and_then(|callback| {
+            callback.as_ref().map(|callback| {
+                callback.call(
+                    FnArgs::from((event,)),
+                    ThreadsafeFunctionCallMode::NonBlocking,
+                )
+            })
+        });
+        if posted != Some(Status::Ok) {
+            log::warn!("concat-ohos shell: event dropped, no ArkTS callback");
+        }
+    }));
+    log::info!("concat-ohos shell: ArkTS event callback registered");
+    Ok("ArkTS shell callback registered".to_string())
+}
+
+/// `hybrid`：Slint 画编辑器，原生浮层画设置/文档/报告；`slint`：全部回退。
+#[napi]
+pub fn ui_shell_set_mode(mode: String) -> String {
+    concat::shell::set_mode(&mode)
+}
+
+/// 浮层里的一次选择：转成 SettingsMsg/InfoMsg，在 Slint 线程上应用。
+#[napi]
+pub fn ui_shell_dispatch(action: String, payload: String) -> String {
+    concat::shell::dispatch(action, payload)
+}
+
+/// 原生壳的快捷键捕获：ArkTS 送来物理键的 keyCode 与修饰键状态。
+/// 键码走平台同一张表（`key_code_from_arkts` → `key_from_ohos`）换成
+/// 文本，再由 `capture_chord` 按编辑器同一条规则绑定。
+#[napi]
+pub fn ui_shell_key(code: i32, shift: bool, alt: bool, control: bool, meta: bool) -> String {
+    // ArkUI 的 keyCode 在新版本直接给 OHOS 键值（2017 = A），旧版本给
+    // Linux 键位（30 = A）。小的走平台映射表，大的原样交给键表。
+    let code = if (1..=100).contains(&code) {
+        i_slint_backend_ohos::input::key_code_from_arkts(code).unwrap_or(code)
+    } else {
+        code
+    };
+    let text = i_slint_backend_ohos::input::key_from_ohos(
+        code,
+        shift,
+        i_slint_backend_ohos::input::caps_lock(),
+    );
+    match text {
+        Some(text) => concat::shell::capture_chord(text.to_string(), shift, alt, control, meta),
+        None => "unmapped".to_string(),
+    }
+}
+
+/// 从 ArkTS 侧打开浮层（HUD 自测用），与 Slint 入口走同一条消息路径。
+#[napi]
+pub fn ui_shell_open(kind: String, page: i32) -> String {
+    concat::shell::open_from_shell(&kind, page)
+}
+
 /// 启动官方 concat 前端；平台窗口与呈现仍由 i-slint-backend-ohos 提供。
 #[napi]
 pub fn ui_open_official(surface_id: String, width: u32, height: u32, scale: f64) -> String {
@@ -1232,6 +1317,7 @@ pub fn ui_open_official(surface_id: String, width: u32, height: u32, scale: f64)
         concat::install_folder_picker(Box::new(picker::pick_folder));
         concat::install_files_picker(Box::new(picker::pick_files));
         concat::install_export_publisher(Box::new(picker::publish_export));
+        concat::install_link_opener(Box::new(picker::open_link));
         let previous_hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             log::error!("concat-ohos panic: {info}");
@@ -1357,6 +1443,21 @@ pub fn ui_open_official(surface_id: String, width: u32, height: u32, scale: f64)
 pub fn ui_set_surface_scale(scale: f64) -> String {
     i_slint_backend_ohos::set_surface_scale(scale as f32);
     format!("surface scale {scale}")
+}
+
+/// 窗口避让区（刘海/挖孔、状态栏），单位物理像素；开窗前送入，Slint 根组件按它让位。
+#[napi]
+pub fn ui_set_safe_insets(top: f64, right: f64, bottom: f64, left: f64) -> String {
+    i_slint_backend_ohos::set_safe_insets(top as f32, right as f32, bottom as f32, left as f32);
+    format!("safe insets top={top} right={right} bottom={bottom} left={left}")
+}
+
+/// 挖孔在窗口顶边的位置与宽度，单位逻辑像素（ArkTS 已按 density 换算）。
+/// 标题栏只把项目名挪出挖孔，不再把整个界面往下顶（r152）。
+#[napi]
+pub fn ui_set_notch(left: f64, width: f64) -> String {
+    concat::set_notch(left as f32, width as f32);
+    format!("notch left={left} width={width}")
 }
 
 /// 事件循环已退出（菜单 Quit / 关闭窗口）：ArkTS 轮询到后 terminateSelf。

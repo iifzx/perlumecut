@@ -420,7 +420,7 @@ export component TimelineTray inherits Rectangle {
             checked: Editor.captions-open;
             clicked => { root.captions(); }
         }
-        TrayButton {
+        if Editor.speech-visible: TrayButton {
             glyph: Glyph.volume;
             label: I18n.t("tray.textToSpeech");
             icon-size: 16px;

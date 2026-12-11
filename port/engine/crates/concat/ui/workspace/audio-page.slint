@@ -59,6 +59,9 @@ export global Sounds {
     in property <[VoiceCardData]> styles;
     /// A voice model is on disk, so the built-in voices can be heard.
     in property <bool> voices-ready;
+    /// Whether the Voices shelf and its categories are shown: the store
+    /// build leaves the text-to-speech ways in out (see SPEECH_UI).
+    in property <bool> speech-visible;
     /// A voice clicked: Text to speech opens on it.
     callback voice-open(id: string);
     /// A saved voice deleted.

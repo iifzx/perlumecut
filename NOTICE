@@ -1,7 +1,7 @@
 PerlumeCut — 鸿蒙版 Concat
 Copyright (C) 2026 PerlumeCut contributors
 
-本应用（包名 com.concutharmony.editor）包含并链接 Concat 引擎与官方 Slint 前端，
+本应用（包名 com.perlumecut.editor）包含并链接 Concat 引擎与官方 Slint 前端，
 Concat 以 GNU Affero General Public License v3.0 or later（AGPL-3.0-or-later）发布，
 Copyright (C) Jareer Abdullah and Concat contributors。
 本仓库中的鸿蒙移植层（i-slint-backend-ohos、concat-ohos、projects/ 等）同样以

@@ -93,9 +93,21 @@ pub fn code_for_locale(locale: &str) -> &'static str {
         return ENGLISH;
     }
     if lowered.starts_with("zh") {
-        let traditional = ["hant", "tw", "hk", "mo"]
+        // The script subtag decides before any region does: a phone set to
+        // `zh-Hans-HK` is Simplified Chinese in Hong Kong, not the
+        // Traditional file, and one set to `zh-Hant-CN` is Traditional in
+        // the mainland. Only a locale that names no script falls to its
+        // region, where TW, HK and MO are the Traditional ones.
+        let subtags: Vec<&str> = lowered.split('-').collect();
+        if subtags.contains(&"hans") {
+            return "zh-Hans";
+        }
+        if subtags.contains(&"hant") {
+            return "zh-TW";
+        }
+        let traditional = ["tw", "hk", "mo"]
             .iter()
-            .any(|marker| lowered.contains(marker));
+            .any(|marker| subtags.contains(marker));
         return if traditional { "zh-TW" } else { "zh-Hans" };
     }
     let base = lowered.split('-').next().unwrap_or("");
@@ -374,6 +386,26 @@ mod tests {
     /// the source.
     fn inventory() -> HashMap<String, String> {
         parse(BUILT_IN[0].1).expect("en.json parses").1
+    }
+
+    /// The script subtag wins over the region: a phone set to Simplified
+    /// Chinese in Hong Kong (`zh-Hans-HK`, which is what this project's
+    /// tablet reports) must not open in Traditional, and the reverse holds
+    /// for `zh-Hant-CN`. Only a locale with no script falls to its region.
+    #[test]
+    fn chinese_is_split_by_script_before_region() {
+        assert_eq!(code_for_locale("zh-Hans-HK"), "zh-Hans");
+        assert_eq!(code_for_locale("zh-Hans-CN"), "zh-Hans");
+        assert_eq!(code_for_locale("zh-Hans-TW"), "zh-Hans");
+        assert_eq!(code_for_locale("zh-Hant-CN"), "zh-TW");
+        assert_eq!(code_for_locale("zh-Hant-HK"), "zh-TW");
+        assert_eq!(code_for_locale("zh-Hant"), "zh-TW");
+        assert_eq!(code_for_locale("zh-TW"), "zh-TW");
+        assert_eq!(code_for_locale("zh-HK"), "zh-TW");
+        assert_eq!(code_for_locale("zh-MO"), "zh-TW");
+        assert_eq!(code_for_locale("zh-CN"), "zh-Hans");
+        assert_eq!(code_for_locale("zh-HK-Hans"), "zh-Hans");
+        assert_eq!(code_for_locale("zh_CN.UTF-8"), "zh-Hans");
     }
 
     #[test]

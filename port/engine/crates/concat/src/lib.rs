@@ -12,9 +12,14 @@
 //! desktop and on iOS, and the `concat-android` activity on Android. Each
 //! one calls [`run`].
 
+// The shell's settings snapshot is one large `json!` literal; the macro
+// nests per key, so forty-odd words are past the default 128 (r157).
+#![recursion_limit = "256"]
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::atomic::AtomicU32;
 
 use slint::{ModelRc, SharedString, VecModel};
 
@@ -31,13 +36,19 @@ mod ui {
     slint::include_modules!();
 }
 
+/// Whether the text-to-speech surfaces are offered: the tray's Speak tool,
+/// the phone bar's, the File menu's row, Settings › Speech, and the Voices
+/// shelf. The sheet, the pane, the engine and the locales stay in the build
+/// either way — this only hides the ways in. The store build leaves them
+/// out; a desktop build keeps them.
+pub const SPEECH_UI: bool = !cfg!(concat_ohos);
+
 mod batch_volume;
 mod chips;
 mod dock;
 mod fonts;
 mod format;
-mod glossary;
-mod gpu;
+mod glossary;mod gpu;
 #[cfg(concat_ohos)]
 pub use gpu::set_ui_renderer_info;
 mod grading;
@@ -49,6 +60,9 @@ mod ios;
 mod keymap;
 mod meters;
 mod motion_tiles;
+/// The HarmonyOS native shell's side of the window: settings, docs and the
+/// report drawn in ArkTS while Slint keeps the editor (Phase 6, r156).
+pub mod shell;
 #[cfg(not(concat_ohos))]
 mod platform;
 #[cfg(concat_ohos)]
@@ -79,6 +93,10 @@ pub use platform::{FilesPicker, install_files_picker};
 /// export sheet's Browse picked, not only into the sandbox (docs/70).
 #[cfg(concat_ohos)]
 pub use platform::{ExportPublisher, install_export_publisher};
+/// The HarmonyOS shell's browser: an address opens in whatever app the
+/// system keeps for links. See `platform::open_link`.
+#[cfg(concat_ohos)]
+pub use platform::{LinkOpener, install_link_opener};
 
 /// The HarmonyOS shell's share sheet: Settings' "Share the log" hands the
 /// run's log files to Share Kit.
@@ -237,6 +255,7 @@ use host::{Host, Shell};
 use panes::Msg;
 use panes::captions::CaptionsMsg;
 use panes::export::ExportMsg;
+use panes::info::InfoMsg;
 use panes::media_bin::MediaMsg;
 use panes::monitor::MonitorMsg;
 use panes::project::ProjectMsg;
@@ -310,6 +329,34 @@ pub fn report_startup_failure(error: &slint::PlatformError) {
     // "could not start" right after the topic: the smoke scripts look for it.
     log::error!("start: could not start the window: {error}; Concat says so in a dialog and quits");
     platform::report_startup_failure(&error);
+}
+
+/// The cutout in the window's top edge, in logical pixels: where it starts
+/// and how wide. Zero, zero on a device with none. The shell reports it
+/// before the window opens and again when the window's avoid area changes
+/// (a tablet's cutout does not move, but a rotated one does).
+static NOTCH_LEFT: AtomicU32 = AtomicU32::new(0);
+static NOTCH_WIDTH: AtomicU32 = AtomicU32::new(0);
+
+/// Records the cutout and puts it into the window that is up, if any. Called
+/// from the shell: before `run`, it is simply remembered and applied when the
+/// window is built.
+pub fn set_notch(left: f32, width: f32) {
+    let left = left.max(0.0).round() as u32;
+    let width = width.max(0.0).round() as u32;
+    NOTCH_LEFT.store(left, std::sync::atomic::Ordering::Relaxed);
+    NOTCH_WIDTH.store(width, std::sync::atomic::Ordering::Relaxed);
+    host::on_ui(move |_studio, app, _models| {
+        app.set_notch_left(left as f32);
+        app.set_notch_width(width as f32);
+    });
+}
+
+fn notch() -> (f32, f32) {
+    (
+        NOTCH_LEFT.load(std::sync::atomic::Ordering::Relaxed) as f32,
+        NOTCH_WIDTH.load(std::sync::atomic::Ordering::Relaxed) as f32,
+    )
 }
 
 /// Builds the window, binds it to the engine, and runs it until it closes.
@@ -531,6 +578,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     // the playhead at their middle; the strip and the dock are the desk's.
     let phone = platform::phone();
     app.set_phone(phone);
+    // The text-to-speech ways in are hidden on the store build; the sheet
+    // and the engine behind it are still there (see SPEECH_UI).
+    app.global::<ui::Editor>().set_speech_visible(SPEECH_UI);
     // The launch screen's version line, and whether its drop zone is
     // offered: a drag in from the system is a desk's (see platform.rs).
     app.set_app_version(env!("CARGO_PKG_VERSION").into());
@@ -540,6 +590,11 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
         concat_ohos
     ))));
     app.set_capcut(concat_host::capcut::drafts_folder().is_some());
+    // The cutout the shell reported before this window was built: the strip
+    // keeps the project name out from under it (see ui/title-bar.slint).
+    let (notch_left, notch_width) = notch();
+    app.set_notch_left(notch_left);
+    app.set_notch_width(notch_width);
 
     // The user's own packages - imported looks, and any effect folder they
     // or the community wrote - sit beside the built-ins from the first
@@ -2596,6 +2651,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     app.on_model_download(on_window!(|state, id: SharedString| {
         state.handle(Msg::Settings(SettingsMsg::ModelDownload(id.to_string())));
     }));
+    app.on_model_imported(on_window!(|state, id: SharedString, url: SharedString| {
+        state.handle(Msg::Settings(SettingsMsg::ModelImported {
+            id: id.to_string(),
+            url: url.to_string(),
+        }));
+    }));
     app.on_model_cancel(on_window!(|state, id: SharedString| {
         state.handle(Msg::Settings(SettingsMsg::ModelCancel(id.to_string())));
     }));
@@ -2607,6 +2668,20 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     }));
     app.on_model_choose_file(on_window!(|state, id: SharedString| {
         state.handle(Msg::Settings(SettingsMsg::ModelChooseFile(id.to_string())));
+    }));
+
+    // ── the pages that travel with the app ──
+    app.on_info_closed(on_window!(|state| {
+        state.handle(Msg::Info(InfoMsg::Close));
+    }));
+    app.on_info_chapter_chosen(on_window!(|state, index: i32| {
+        state.handle(Msg::Info(InfoMsg::Chapter(index)));
+    }));
+    app.on_info_open_link(on_window!(|state, url: SharedString| {
+        if let Err(error) = platform::open_link(&url) {
+            let message = i18n::tf("start.couldNotOpenLink", &[&url.as_str(), &error]);
+            state.notify(&message, true);
+        }
     }));
 
     // ── the tray's sound and word tools ──
@@ -2817,85 +2892,8 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
             log::debug!("menu: {action}");
             Shell::with(|shell, app| {
                 {
-                    // The edits a row makes say they were asked from the
-                    // menu, unless a shortcut came in through here first.
-                    let _asked = studio::Asked::by("menu");
                     let mut state = shell.studio.borrow_mut();
-                    state.open_menu = -1;
-                    match action.as_str() {
-                        "add-selected" => state.handle(Msg::Media(MediaMsg::AddSelectedAtPlayhead)),
-                        // The launch screen's own verb, from the menu bar:
-                        // the picker, the check and the notice are all one
-                        // implementation in panes/start.rs, so the two
-                        // cannot drift into disagreeing about what a project
-                        // folder is.
-                        "open" => state.handle(Msg::Start(StartMsg::Open)),
-                        // Asked with the studio unborrowed - it is
-                        // borrowed for this whole match - and on a turn of
-                        // its own; see `host::after_dialog`.
-                        "import" => host::pick_files_then(
-                            i18n::t("lib.importMedia"),
-                            None,
-                            |studio, _, _, paths| {
-                                studio.handle(Msg::Media(MediaMsg::Import(paths)))
-                            },
-                        ),
-                        "export" => state.handle(Msg::Export(ExportMsg::Open)),
-                        "template" => state.save_template(),
-                        "speech" => state.handle(Msg::Speech(SpeechMsg::Open)),
-                        "clear-cache" => state.clear_project_cache(),
-                        "settings" => state.handle(Msg::Settings(SettingsMsg::Open)),
-                        "close-project" => {
-                            // Back to the launch screen, not out of the
-                            // app: a failed save keeps the project open and
-                            // the notice below lands it on screen.
-                            let _ = state.close_project();
-                        }
-                        "undo" => state.undo(),
-                        "redo" => state.redo(),
-                        "snap" => state.handle(Msg::Timeline(TimelineMsg::SnapToggled)),
-                        "pan" => {
-                            let on = !state.lanes.pan_mode;
-                            state.handle(Msg::Timeline(TimelineMsg::PanChanged(on)))
-                        }
-                        "preview-axis" => {
-                            let on = !state.prefs.preview_axis;
-                            state.handle(Msg::Timeline(TimelineMsg::PreviewAxisChanged(on)))
-                        }
-                        "magnetic" => state.handle(Msg::Timeline(TimelineMsg::MagneticToggled)),
-                        "linkage" => {
-                            let on = !state.timeline().linkage;
-                            state.handle(Msg::Timeline(TimelineMsg::LinkageChanged(on)))
-                        }
-                        "sort-added" => state.handle(Msg::Media(MediaMsg::SortChanged(0))),
-                        "sort-name" => state.handle(Msg::Media(MediaMsg::SortChanged(1))),
-                        "sort-kind" => state.handle(Msg::Media(MediaMsg::SortChanged(2))),
-                        "zoom-in" => state.handle(Msg::Timeline(TimelineMsg::ZoomIn)),
-                        "zoom-out" => state.handle(Msg::Timeline(TimelineMsg::ZoomOut)),
-                        "start" => {
-                            state.pause();
-                            state.seek(0.0);
-                        }
-                        "end" => {
-                            state.pause();
-                            let end = state.duration();
-                            state.seek(end);
-                        }
-                        edit @ ("prev-edit" | "next-edit") => {
-                            state.pause();
-                            let at = state.edit_point(edit == "next-edit");
-                            state.seek(at);
-                        }
-                        "delete" => state.delete_selected(),
-                        // The selected clips, as the tray's button splits, or
-                        // everything under the playhead when none is.
-                        "split" => {
-                            let at = state.playhead;
-                            state.split_at(at, true);
-                        }
-                        "save" => state.save(true),
-                        _ => {}
-                    }
+                    state.menu_action(action.as_str());
                 }
                 if action == "close-window" {
                     closing("by Close Window");

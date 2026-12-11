@@ -1,7 +1,7 @@
 // 官方 Slint 前端验证页：XComponent surface → libconcat_ohos.so → 原生缓冲上屏。
 // AGPL-3.0-or-later。M0 期间保留诊断 HUD，后续由 ArkTS 平台服务页替代。
 
-import concatOhos, { AudioRequestCallback, ExportFinishedCallback, ExportShareCallback, FilesPickerRequestCallback, GallerySaveCallback, ImeRequestCallback, LogShareCallback, PickerRequestCallback, TtsRequestCallback } from 'libconcat_ohos.so'
+import concatOhos, { AudioRequestCallback, ExportFinishedCallback, ExportShareCallback, FilesPickerRequestCallback, GallerySaveCallback, ImeRequestCallback, LinkOpenerCallback, LogShareCallback, PickerRequestCallback, TtsRequestCallback } from 'libconcat_ohos.so'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { inputMethod } from '@kit.IMEKit'
 import { fileIo as fs, picker, fileUri } from '@kit.CoreFileKit'
@@ -20,6 +20,30 @@ import { SystemTts } from '../common/Tts'
 import { SystemRecorder } from '../common/Recorder'
 import { SystemMediaSession } from '../common/MediaSession'
 import { refreshRecentProjectForms } from '../common/RecentProjects'
+import { writePrivacyAccepted } from '../common/Privacy'
+import { M0ProbeDialog } from './M0ProbeDialog'
+import { ShellOverlay } from './ShellOverlay'
+import { HomeLayer } from './HomeLayer'
+import { EditorChrome } from './EditorChrome'
+import { uiMaterial, window } from '@kit.ArkUI'
+import BuildProfile from 'BuildProfile'
+
+// Phase 6 M1：Rust 推来的原生壳事件（字段不全会按需取）。
+interface ShellChromeLite {
+  blocked?: boolean
+}
+
+interface ShellEventLite {
+  type: string
+  overlay?: string
+  theme?: Object
+  chrome?: ShellChromeLite
+}
+
+/// 只取 theme 里的一位数（r166 状态栏字色跟明暗走）。
+interface ShellThemeLite {
+  dark: boolean
+}
 
 interface ProjectManifest {
   name?: string
@@ -90,7 +114,9 @@ struct UiProbe {
   private lastInputStats: string = ''
   @State probeText: string = ''
   @State surfaceText: string = ''
-  @State hudVisible: boolean = true
+  @State hudVisible: boolean = BuildProfile.DEBUG
+  // 上架合规：首次启动的隐私政策同意（EntryAbility 用 PersistentStorage 落盘）。
+  @StorageLink('privacyAccepted') privacyAccepted: string = 'false'
   // 系统深浅色（r144）：EntryAbility 写 AppStorage；未手选主题时窗口跟随。
   @StorageLink('systemDark') @Watch('onSystemDarkChanged') systemDark: boolean = false
   // 系统字体缩放（r145）：未在设置里手选界面缩放时，窗口跟随这个倍数。
@@ -116,9 +142,54 @@ struct UiProbe {
   // 自测开关：compact 改 surface 尺寸，验证 surface changed → 窗口重排。
   @State private compact: boolean = false
   private controller: SlintSurfaceController = new SlintSurfaceController()
+  // Phase 6 M0：三种原生浮层变体共用一份内容，控制器在 aboutToAppear 里建。
+  // m0Active 记录当前打开的是哪一只；空串表示没有浮层。
+  private m0Material: CustomDialogController | null = null
+  private m0Plain: CustomDialogController | null = null
+  private m0Custom: CustomDialogController | null = null
+  private m0Active: string = ''
+  private m0StatsAtOpen: string = ''
+  private m0Requested: string = ''
+  private m0AppearedAt: number = 0
+  private m0CloseAt: number = 0
+  private m0RequestAt: number = 0
+  // P1 附加探针：页面内 overlay（不建子窗口），验证 backdropBlur 能否吃 XComponent。
+  @State private m0PageVisible: boolean = false
+  private m0PageShownAt: number = 0
+  // Phase 6 M1：原生设置/文档/报告浮层（Rust 是唯一数据源）。
+  @State private shellVisible: boolean = false
+  @State private shellKind: string = 'settings'
+  @State private shellSnapshot: string = ''
+  @State private shellThemeJson: string = ''
+  /// 上一次写给系统状态栏的字色档位（'dark' 界面用白字）。
+  private statusBarTone: string = ''
+  @State private shellHybrid: boolean = true
+  private shellPaused: boolean = false
+  private shellAttached: boolean = false
+  // Phase 6 M2-a：原生首页（r158）。Rust 在启动页（没有工程）时推
+  // `shell.home.open` / `shell.home.snapshot`，工程打开后推 close。
+  @State private homeVisible: boolean = false
+  @State private homeSnapshot: string = ''
+  @State private homeHasSheet: boolean = false
+  // Phase 6 M2-b：原生编辑器顶栏（r159）。工程打开时 Rust 推
+  // `shell.chrome.open` / `snapshot`，Slint 侧同时把标题条收起并预留 48vp。
+  @State private chromeVisible: boolean = false
+  @State private chromeSnapshot: string = ''
+  @State private chromeThemeJson: string = ''
+  @State private chromeHasMenu: boolean = false
+  @State private chromeCloseMenuToken: number = 0
+  // 顶栏快照里的 blocked：Slint 的导出/信息等模态浮层开着。此时返回键
+  // 不能关工程（浮层盖着编辑器），吞掉即可（r160）。
+  @State private chromeBlocked: boolean = false
+  // 返回键连按保护：key-down 与 onBackPress 可能各来一次。
+  private lastBackAt: number = 0
+  // IME 收键盘与 onBackPress 之间留 400 ms 窗口，防同一次 Back 连关工程（M3-b）。
+  private imeBackAt: number = 0
   private imeTextController: TextInputController = new TextInputController()
   private imeService: inputMethod.InputMethodController | null = null
   private imeAttached: boolean = false
+  // attach 连续失败次数：给 2in1 上偶发的「输入框还没焦点」一点重试余量（r151）。
+  private imeAttachFailures: number = 0
   private imeListenersReady: boolean = false
   @State private imeActive: boolean = false
   private previewText: string = ''
@@ -130,6 +201,7 @@ struct UiProbe {
   private surfaceTimer: number = -1
   private hudTimer: number = -1
   private pickerAttached: boolean = false
+  private linkAttached: boolean = false
   // 旧副本迁移只跑一次（冷启动 800 ms 后，等 recents.json 落盘）。
   private pickedGcDone: boolean = false
   // r84 崩溃报告诊断开关：默认只写模块表；打开后额外附整份 /proc/self/maps。
@@ -172,6 +244,13 @@ struct UiProbe {
   private currentSurfaceId: string = ''
   private currentWidth: number = 0
   private currentHeight: number = 0
+  // 刘海安全区（r151）：EntryAbility 把窗口避让区（px）放进 AppStorage，
+  // 开窗前送进 Slint；Slint 根组件用 safe-area-insets 给标题栏让位。
+  // r152：顶边上的挖孔另外给一份横向位置与宽度（已换成逻辑 px），标题栏
+  // 靠它把项目名挪到挖孔左边或右边，界面本身不再往下让。
+  @StorageLink('safeAreaTopPx') @Watch('onSafeAreaTopChanged') private safeAreaTopPx: number = 0
+  @StorageLink('safeAreaNotchLeftPx') @Watch('onSafeAreaTopChanged') private safeAreaNotchLeftPx: number = 0
+  @StorageLink('safeAreaNotchWidthPx') @Watch('onSafeAreaTopChanged') private safeAreaNotchWidthPx: number = 0
   private lastImeStats: string = ''
   private lastProbeStats: string = ''
   // 崩溃兜底的上次启动摘要：跟随 10 s 心跳重播，避免被渲染日志挤出 hilog 缓冲。
@@ -295,6 +374,33 @@ struct UiProbe {
       this.filesPickerAttached = true
     } catch (err) {
       hilog.error(0x0000, 'uiProbe', '%{public}s', `files picker attach failed: ${String(err)}`)
+    }
+  }
+
+  // 浏览器桥（r152）：启动页的 GitHub 卡片、报告页的「在浏览器打开」都
+  // 走 platform::open_link；ArkTS 收到地址就起一个 viewData 的 want，
+  // 由系统挑一个浏览器/应用打开。没有浏览器时回一个错误日志即可，不挡界面。
+  private attachLinkOpener(): void {
+    if (this.linkAttached) {
+      return
+    }
+    try {
+      const callback: LinkOpenerCallback = (url: string) => {
+        const context = getContext(this) as common.UIAbilityContext
+        context.startAbility({
+          action: 'ohos.want.action.viewData',
+          uri: url,
+          entities: ['entity.system.browsable'],
+        }).then(() => {
+          hilog.info(0x0000, 'uiProbe', '%{public}s', `link opened: ${url}`)
+        }).catch((err: BusinessError) => {
+          hilog.error(0x0000, 'uiProbe', '%{public}s', `link failed: ${url} ${String(err)}`)
+        })
+      }
+      hilog.info(0x0000, 'uiProbe', '%{public}s', concatOhos.uiAttachLinkOpener(callback))
+      this.linkAttached = true
+    } catch (err) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `link opener attach failed: ${String(err)}`)
     }
   }
 
@@ -423,6 +529,279 @@ struct UiProbe {
       this.gallerySaverAttached = true
     } catch (err) {
       hilog.error(0x0000, 'uiProbe', '%{public}s', `gallery saver attach failed: ${String(err)}`)
+    }
+  }
+
+  // Phase 6 M1：注册原生壳事件；默认 hybrid（Slint 编辑器 + 原生浮层）。
+  // 先设模式再附回调，Rust 的 active() 两者都要看到。
+  private attachShell(): void {
+    if (this.shellAttached) {
+      return
+    }
+    try {
+      const callback = (event: string): void => {
+        this.onShellEvent(event)
+      }
+      hilog.info(0x0000, 'uiProbe', '%{public}s', concatOhos.uiAttachShell(callback))
+      hilog.info(0x0000, 'uiProbe', '%{public}s', `shell mode ${concatOhos.uiShellSetMode('hybrid')}`)
+      this.shellAttached = true
+      this.shellHybrid = true
+    } catch (err) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `shell attach failed: ${String(err)}`)
+    }
+  }
+
+  /// 状态栏字色（r166）：Rust 的 theme 是唯一明暗来源，这里把 `dark` 转成
+  /// 系统状态栏的前景色。只在真正变化时写一次，避免每 150 ms 的快照都调系统接口。
+  private syncStatusBar(dark: boolean): void {
+    const tone = dark ? 'dark' : 'light'
+    if (tone === this.statusBarTone) {
+      return
+    }
+    this.statusBarTone = tone
+    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+      try {
+        win.setWindowSystemBarProperties({
+          statusBarColor: '#00000000',
+          statusBarContentColor: dark ? '#FFFFFFFF' : '#FF1A1A1C',
+          navigationBarColor: '#00000000',
+          navigationBarContentColor: dark ? '#FFFFFFFF' : '#FF1A1A1C'
+        })
+        hilog.info(0x0000, 'uiProbe', '%{public}s', `status bar tone ${tone}`)
+      } catch (err) {
+        hilog.error(0x0000, 'uiProbe', '%{public}s', `status bar tone failed: ${String(err)}`)
+      }
+    }).catch((err: BusinessError) => {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `status bar window failed: ${err.message}`)
+    })
+  }
+
+  private onShellEvent(event: string): void {
+    try {
+      const parsed: ShellEventLite = JSON.parse(event) as ShellEventLite
+      if (parsed.theme !== undefined) {
+        this.syncStatusBar((parsed.theme as ShellThemeLite).dark === true)
+      }
+      if (parsed.type === 'shell.close') {
+        hilog.info(0x0000, 'uiProbe', '%{public}s', 'shell close from Rust')
+        this.hideShell(false)
+        return
+      }
+      if (parsed.type === 'shell.chrome.close') {
+        hilog.info(0x0000, 'uiProbe', '%{public}s', 'native chrome close from Rust')
+        this.hideChrome()
+        return
+      }
+      if (parsed.type === 'shell.chrome.open' || parsed.type === 'shell.chrome.snapshot') {
+        this.chromeSnapshot = event
+        this.chromeBlocked = parsed.chrome !== undefined && parsed.chrome.blocked === true
+        if (parsed.theme !== undefined) {
+          this.chromeThemeJson = JSON.stringify(parsed.theme)
+        }
+        if (parsed.type === 'shell.chrome.open' || !this.chromeVisible) {
+          this.showChrome()
+        }
+        return
+      }
+      if (parsed.type === 'shell.home.close') {
+        hilog.info(0x0000, 'uiProbe', '%{public}s', 'native home close from Rust')
+        this.hideHome()
+        return
+      }
+      if (parsed.type === 'shell.home.open' || parsed.type === 'shell.home.snapshot') {
+        this.homeSnapshot = event
+        if (parsed.theme !== undefined) {
+          this.shellThemeJson = JSON.stringify(parsed.theme)
+        }
+        if (parsed.type === 'shell.home.open') {
+          this.showHome()
+        } else if (!this.homeVisible) {
+          // A snapshot can arrive just before the open event on a slow start;
+          // it carries the same page, so showing it now loses nothing.
+          this.showHome()
+        }
+        return
+      }
+      this.shellSnapshot = event
+      if (parsed.theme !== undefined) {
+        this.shellThemeJson = JSON.stringify(parsed.theme)
+      }
+      if (parsed.type === 'shell.open') {
+        this.shellKind = parsed.overlay === undefined ? 'settings' : parsed.overlay
+        this.showShell()
+      }
+    } catch (err) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `shell event parse failed: ${String(err)}`)
+    }
+  }
+
+  private showHome(): void {
+    this.homeVisible = true
+    // 诊断 HUD 压不到原生首页上；首页自己的齿轮才是产品入口。
+    this.hudVisible = false
+    // 工程关闭时 Rust 另发 chrome.close；这里先收，免得上一条顶栏
+    // 在首页上多留一帧。
+    this.hideChrome()
+    // 首页是原生层：焦点从隐藏输入框交还给 home-layer，Tab 才能按
+    // 树序在齿轮/侧栏/工程卡之间走（M3-b）。
+    setTimeout(() => {
+      if (!this.homeVisible) {
+        return
+      }
+      try {
+        this.getUIContext().getFocusController().requestFocus('home-settings')
+      } catch (err) {
+        hilog.debug(0x0000, 'uiProbe', '%{public}s', `home focus failed: ${String(err)}`)
+      }
+    }, 30)
+  }
+
+  private hideHome(): void {
+    if (!this.homeVisible) {
+      return
+    }
+    this.homeVisible = false
+    this.homeSnapshot = ''
+    this.homeHasSheet = false
+    try {
+      this.getUIContext().getFocusController().clearFocus()
+    } catch (err) {
+      hilog.debug(0x0000, 'uiProbe', '%{public}s', `home clear focus: ${String(err)}`)
+    }
+    setTimeout(() => {
+      try {
+        this.getUIContext().getFocusController().requestFocus('slint-ime-input')
+      } catch (err) {
+        hilog.error(0x0000, 'uiProbe', '%{public}s', `home focus return failed: ${String(err)}`)
+      }
+    }, 30)
+    hilog.info(0x0000, 'uiProbe', '%{public}s', 'native home hidden')
+  }
+
+  private homeDispatch(action: string, payload: string): void {
+    try {
+      hilog.info(0x0000, 'uiProbe', '%{public}s',
+        `home action ${action} ${payload} -> ${concatOhos.uiShellDispatch(action, payload)}`)
+    } catch (err) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `home dispatch failed: ${String(err)}`)
+    }
+  }
+
+  private showChrome(): void {
+    if (this.chromeVisible) {
+      return
+    }
+    this.chromeVisible = true
+    // 顶栏是产品的一部分；诊断 HUD 不该压在它上面。
+    this.hudVisible = false
+    hilog.info(0x0000, 'uiProbe', '%{public}s', 'native chrome shown')
+  }
+
+  private hideChrome(): void {
+    if (!this.chromeVisible) {
+      this.chromeHasMenu = false
+      this.chromeBlocked = false
+      return
+    }
+    this.chromeVisible = false
+    this.chromeSnapshot = ''
+    this.chromeHasMenu = false
+    this.chromeBlocked = false
+    this.chromeCloseMenuToken += 1
+    if (!this.homeVisible) {
+      setTimeout(() => {
+        try {
+          this.getUIContext().getFocusController().requestFocus('slint-ime-input')
+        } catch (err) {
+          hilog.debug(0x0000, 'uiProbe', '%{public}s', `chrome focus return: ${String(err)}`)
+        }
+      }, 30)
+    }
+    hilog.info(0x0000, 'uiProbe', '%{public}s', 'native chrome hidden')
+  }
+
+  private chromeDispatch(action: string, payload: string): void {
+    try {
+      hilog.info(0x0000, 'uiProbe', '%{public}s',
+        `chrome action ${action} ${payload} -> ${concatOhos.uiShellDispatch(action, payload)}`)
+    } catch (err) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `chrome dispatch failed: ${String(err)}`)
+    }
+  }
+
+  private showShell(): void {
+    this.shellVisible = true
+    // 诊断 HUD 只是对稿入口；浮层一开就让位，别压在原生卡片上抢点击。
+    this.hudVisible = false
+    // 原生浮层盖住顶栏，菜单先收；关浮层后顶栏原样回来。
+    if (this.chromeHasMenu) {
+      this.chromeHasMenu = false
+      this.chromeCloseMenuToken += 1
+    }
+    if (this.imeActive) {
+      this.imeActive = false
+      if (this.imeService !== null && this.imeAttached) {
+        this.imeService.hideTextInput().catch(() => undefined)
+      }
+      try {
+        this.imeTextController.stopEditing()
+        this.getUIContext().getFocusController().clearFocus()
+      } catch (err) {
+        hilog.error(0x0000, 'uiProbe', '%{public}s', `shell ime dismiss failed: ${String(err)}`)
+      }
+    }
+    if (!this.shellPaused) {
+      this.shellPaused = true
+      hilog.info(0x0000, 'uiProbe', '%{public}s', `shell pause -> ${concatOhos.uiPause()}`)
+    }
+    setTimeout(() => {
+      try {
+        // 直接落到关闭键：ShellOverlay 根容器获焦时 ArkUI 会先停在
+        // 没有可聚焦子节点的 Column 上，键盘第一下 Tab 只会把整窗压暗（r161）。
+        this.getUIContext().getFocusController().requestFocus('shell-close')
+      } catch (err) {
+        hilog.error(0x0000, 'uiProbe', '%{public}s', `shell focus failed: ${String(err)}`)
+      }
+    }, 30)
+  }
+
+  private hideShell(fromRust: boolean): void {
+    if (!this.shellVisible && !this.shellPaused) {
+      return
+    }
+    this.shellVisible = false
+    if (this.shellPaused) {
+      this.shellPaused = false
+      hilog.info(0x0000, 'uiProbe', '%{public}s', `shell resume -> ${concatOhos.uiResume()}`)
+      setTimeout(() => {
+        try {
+          this.getUIContext().getFocusController().requestFocus('slint-ime-input')
+        } catch (err) {
+          hilog.error(0x0000, 'uiProbe', '%{public}s', `shell focus return failed: ${String(err)}`)
+        }
+      }, 30)
+    }
+    hilog.info(0x0000, 'uiProbe', '%{public}s', `shell hidden (rust=${fromRust})`)
+  }
+
+  private closeShell(): void {
+    if (!this.shellVisible) {
+      return
+    }
+    const action = this.shellKind === 'settings' ? 'settings.close' : 'info.close'
+    this.shellDispatch(action, 'null')
+    this.hideShell(false)
+  }
+
+  private shellDispatch(action: string, payload: string): void {
+    try {
+      hilog.info(0x0000, 'uiProbe', '%{public}s',
+        `shell action ${action} ${payload} -> ${concatOhos.uiShellDispatch(action, payload)}`)
+      if (action === 'settings.openLegacy') {
+        this.hideShell(false)
+      }
+    } catch (err) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `shell dispatch failed: ${String(err)}`)
     }
   }
 
@@ -702,7 +1081,7 @@ struct UiProbe {
   private exportWantAgentInfo(): wantAgent.WantAgentInfo {
     return {
       wants: [{
-        bundleName: 'com.concutharmony.editor',
+        bundleName: 'com.perlumecut.editor',
         abilityName: 'EntryAbility'
       }],
       actionType: wantAgent.OperationType.START_ABILITY,
@@ -787,7 +1166,16 @@ struct UiProbe {
             additionalText: '切到后台也会继续'
           }
         },
-        tapDismissed: false
+        tapDismissed: false,
+        // r168：这套 SDK 没有 LiveViewKit（实况窗）也没有 NotificationRequest.progress，
+        // 退而求其次做"长任务常驻"：不可划掉 + 状态栏悬浮图标 + 只在首帧提示一次。
+        // 视觉上就是一条跟手不走的进度胶囊，点它回到前台看导出面板。
+        isOngoing: true,
+        isUnremovable: true,
+        extraInfo: {
+          isFloatingIcon: true,
+          isAlertOnce: true
+        }
       }
       if (this.exportAgent !== null) {
         request.wantAgent = this.exportAgent
@@ -828,7 +1216,7 @@ struct UiProbe {
             notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
             normal: {
               title: succeeded ? '视频导出完成' : '视频导出失败',
-              text: succeeded ? '点按回到 Concat' : '打开 Concat 查看原因'
+              text: succeeded ? '点按回到 PerlumeCut' : '打开 PerlumeCut 查看原因'
             }
           },
           tapDismissed: true
@@ -1904,6 +2292,20 @@ struct UiProbe {
       }
       const names: string[] = ['spleeter-vocals.onnx', 'spleeter-accompaniment.onnx', 'speech-rare.wav',
         'realesr-general-x4v3.onnx']
+      // r168：两个 18.8 MB 的 ONNX 与样例已移出 HAP（见 port/testdata/hap-assets）。
+      // 包里没有、沙箱里也没人手工推进来时，就静默跳过——这是"按需素材"，
+      // 不是安装损坏，不该每次启动都报一条 error。
+      let packaged = true
+      try {
+        await context.resourceManager.getRawFileContent('selftest/speech-rare.wav')
+      } catch (err) {
+        packaged = false
+      }
+      if (!packaged && !fs.accessSync(`${dir}/spleeter-vocals.onnx`)) {
+        hilog.info(0x0000, 'uiProbe', '%{public}s',
+          'voice selftest fixtures not packaged; skip (port/testdata/hap-assets)')
+        return
+      }
       for (const name of names) {
         const target = `${dir}/${name}`
         if (fs.accessSync(target)) {
@@ -1963,15 +2365,18 @@ struct UiProbe {
     this.controller.onCreated = (id: string, w: number, h: number) => this.onSurfaceCreated(id, w, h)
     this.controller.onChanged = (id: string, w: number, h: number) => this.onSurfaceChanged(id, w, h)
     this.controller.onDestroyedEvent = (id: string) => this.onSurfaceDestroyed(id)
+    this.createM0Dialogs()
     this.initIme()
     this.attachPicker()
     this.attachFilesPicker()
+    this.attachLinkOpener()
     this.attachExportPublisher()
     this.attachTts()
     this.attachAudio()
     this.attachLogSharer()
     this.attachExportSharer()
     this.attachGallerySaver()
+    this.attachShell()
     // 系统播控（r148）：只记上下文；第一次有工程时才建 AVSession。
     this.mediaSession.attach(getContext(this) as common.UIAbilityContext)
     // r131：人声分离自检素材的沙箱化与运行（一次性，成功后留 done 标记）。
@@ -1994,6 +2399,8 @@ struct UiProbe {
       }
       this.statsText = concatOhos.uiStats()
       this.trackExport(this.statsText)
+      // M0：want 里的浮层请求，等 Slint 出帧后再执行。
+      this.consumeM0Request()
       // 系统播控（r148）：每秒把工程名/播放头对齐到 AVSession 卡片。
       this.mediaSession.sync().catch((err: Error) => {
         hilog.error(0x0000, 'uiProbe', '%{public}s', `media session sync failed: ${err.message}`)
@@ -2032,7 +2439,192 @@ struct UiProbe {
     }, 1000)
   }
 
+  // ---- Phase 6 M0：原生浮层可行性样机（docs/110） ----
+  private createM0Dialogs(): void {
+    this.m0Material = new CustomDialogController({
+      builder: M0ProbeDialog({
+        variant: 'material',
+        title: 'M0 · 系统弹窗 + 沉浸材质',
+        onRequestClose: () => this.closeM0()
+      }),
+      customStyle: false,
+      autoCancel: false,
+      alignment: DialogAlignment.Center,
+      width: 980,
+      height: 760,
+      cornerRadius: 26,
+      backgroundBlurStyle: BlurStyle.NONE,
+      maskColor: '#66000000',
+      openAnimation: { duration: 140, curve: Curve.EaseOut },
+      closeAnimation: { duration: 110, curve: Curve.EaseIn },
+      systemMaterial: new uiMaterial.ImmersiveMaterial({ style: uiMaterial.ImmersiveStyle.ULTRA_THIN }),
+      onDidAppear: () => this.onM0Appeared('material'),
+      onDidDisappear: () => this.onM0Disappeared('material')
+    })
+    this.m0Plain = new CustomDialogController({
+      builder: M0ProbeDialog({
+        variant: 'plain',
+        title: 'M0 · 系统弹窗（无材质）',
+        onRequestClose: () => this.closeM0()
+      }),
+      customStyle: false,
+      autoCancel: false,
+      alignment: DialogAlignment.Center,
+      width: 980,
+      height: 760,
+      cornerRadius: 26,
+      backgroundBlurStyle: BlurStyle.NONE,
+      maskColor: '#66000000',
+      openAnimation: { duration: 140, curve: Curve.EaseOut },
+      closeAnimation: { duration: 110, curve: Curve.EaseIn },
+      onDidAppear: () => this.onM0Appeared('plain'),
+      onDidDisappear: () => this.onM0Disappeared('plain')
+    })
+    this.m0Custom = new CustomDialogController({
+      builder: M0ProbeDialog({
+        variant: 'custom',
+        title: 'M0 · 自定义 26px 卡片',
+        onRequestClose: () => this.closeM0()
+      }),
+      customStyle: true,
+      autoCancel: false,
+      alignment: DialogAlignment.Center,
+      maskColor: '#66000000',
+      onDidAppear: () => this.onM0Appeared('custom'),
+      onDidDisappear: () => this.onM0Disappeared('custom')
+    })
+  }
+
+  private openM0(kind: string): void {
+    if (this.m0Active.length > 0) {
+      hilog.info(0x0000, 'uiProbe', '%{public}s', `m0 open ignored: ${this.m0Active} already open`)
+      return
+    }
+    if (kind === 'page') {
+      // P1：页面内 overlay 不建子窗口，只切一个 @State；用来对比打开耗时与 blur 取样。
+      this.m0Active = 'page'
+      this.m0RequestAt = Date.now()
+      this.m0PageShownAt = 0
+      hilog.info(0x0000, 'uiProbe', '%{public}s', `m0 page pause -> ${concatOhos.uiPause()}`)
+      this.m0PageVisible = true
+      return
+    }
+    let controller: CustomDialogController | null = null
+    if (kind === 'material') {
+      controller = this.m0Material
+    } else if (kind === 'plain') {
+      controller = this.m0Plain
+    } else if (kind === 'custom') {
+      controller = this.m0Custom
+    }
+    if (controller === null) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `m0 open failed: unknown kind ${kind}`)
+      return
+    }    this.m0Active = kind
+    this.m0StatsAtOpen = concatOhos.uiStats()
+    hilog.info(0x0000, 'uiProbe', '%{public}s',
+      `m0 open ${kind} supported=${uiMaterial.isImmersiveMaterialSupported()}` +
+      ` level=${uiMaterial.getGlobalMaterialLevel()} state=${uiMaterial.getMaterialInfo().state}` +
+      ` stats=${this.m0StatsAtOpen}`)
+    // 规划里的 surface.setVisible(false) 在当前后端就是 uiPause：停止出帧与会话。
+    hilog.info(0x0000, 'uiProbe', '%{public}s', `m0 pause -> ${concatOhos.uiPause()}`)
+    this.m0RequestAt = Date.now()
+    controller.open()
+    // 浮层稳定后取一次统计，frames 不再增长即证明 Slint 没有空转。
+    setTimeout(() => {
+      if (this.m0Active === kind) {
+        hilog.info(0x0000, 'uiProbe', '%{public}s',
+          `m0 paused ${kind} stats=${concatOhos.uiStats()}`)
+      }
+    }, 2500)
+  }
+
+  private closeM0(): void {
+    this.m0CloseAt = Date.now()
+    if (this.m0Active === 'page') {
+      this.m0PageVisible = false
+      const closeMs = this.m0RequestAt > 0 ? Date.now() - this.m0CloseAt : -1
+      hilog.info(0x0000, 'uiProbe', '%{public}s', `m0 closed page closeMs=${closeMs}`)
+      this.m0Active = ''
+      this.m0RequestAt = 0
+      hilog.info(0x0000, 'uiProbe', '%{public}s', `m0 resume -> ${concatOhos.uiResume()}`)
+      setTimeout(() => {
+        try {
+          this.getUIContext().getFocusController().requestFocus('slint-ime-input')
+          hilog.info(0x0000, 'uiProbe', '%{public}s', 'm0 focus returned to slint-ime-input')
+        } catch (err) {
+          hilog.error(0x0000, 'uiProbe', '%{public}s', `m0 focus return failed: ${String(err)}`)
+        }
+      }, 150)
+      return
+    }
+    if (this.m0Active === 'material') {
+      this.m0Material?.close()
+    } else if (this.m0Active === 'plain') {
+      this.m0Plain?.close()
+    } else if (this.m0Active === 'custom') {
+      this.m0Custom?.close()
+    } else {
+      hilog.warn(0x0000, 'uiProbe', '%{public}s', 'm0 close ignored: no dialog open')
+    }
+  }
+
+  private onM0Appeared(kind: string): void {
+    this.m0AppearedAt = Date.now()
+    const openMs = this.m0RequestAt > 0 ? this.m0AppearedAt - this.m0RequestAt : -1
+    hilog.info(0x0000, 'uiProbe', '%{public}s',
+      `m0 appeared ${kind} openMs=${openMs} stats=${concatOhos.uiStats()}`)
+  }
+
+  private onM0Disappeared(kind: string): void {
+    const closeMs = this.m0CloseAt > 0 ? Date.now() - this.m0CloseAt : -1
+    hilog.info(0x0000, 'uiProbe', '%{public}s',
+      `m0 closed ${kind} closeMs=${closeMs} stats=${concatOhos.uiStats()}`)
+    this.m0AppearedAt = 0
+    this.m0CloseAt = 0
+    this.m0Active = ''
+    hilog.info(0x0000, 'uiProbe', '%{public}s', `m0 resume -> ${concatOhos.uiResume()}`)
+    // 关闭后把焦点还给编辑器输入通道。XComponent 是 SURFACE，不在 ArkUI 焦点树里；
+    // 真正承接键盘/IME 的是常驻的隐藏 TextInput（slint-ime-input），焦点还给它即可。
+    setTimeout(() => {
+      try {
+        this.getUIContext().getFocusController().requestFocus('slint-ime-input')
+        hilog.info(0x0000, 'uiProbe', '%{public}s', 'm0 focus returned to slint-ime-input')
+      } catch (err) {
+        hilog.error(0x0000, 'uiProbe', '%{public}s', `m0 focus return failed: ${String(err)}`)
+      }
+    }, 150)
+  }
+
+  // 自动化入口：`aa start ... --ps m0Probe material|plain|custom|close`。
+  // 等 Slint 出过帧再开，避免在 surface 还没上屏时拿不到材质底图。
+  private consumeM0Request(): void {
+    const pending = AppStorage.get<string>('m0Probe')
+    if (pending !== undefined && pending.length > 0) {
+      AppStorage.setOrCreate<string>('m0Probe', '')
+      this.m0Requested = pending
+      hilog.info(0x0000, 'uiProbe', '%{public}s', `m0 request from want: ${pending}`)
+    }
+    if (this.m0Requested.length === 0 || !this.opened) {
+      return
+    }
+    if (this.statValue(this.statsText, 'frames') <= 0) {
+      return
+    }
+    const request = this.m0Requested
+    this.m0Requested = ''
+    if (request === 'close') {
+      this.closeM0()
+    } else {
+      this.openM0(request)
+    }
+  }
+
   onPageShow(): void {
+    if (this.m0Active.length > 0) {
+      hilog.info(0x0000, 'uiProbe', '%{public}s', `m0 active ${this.m0Active}; keep paused on page show`)
+      return
+    }
     hilog.info(0x0000, 'uiProbe', '%{public}s', concatOhos.uiResume())
   }
 
@@ -2195,6 +2787,7 @@ struct UiProbe {
       : 'IME disabled'
     if (!enabled) {
       this.imeActive = false
+      this.imeAttachFailures = 0
       this.previewText = ''
       this.previewStart = -1
       if (this.imeService !== null && this.imeAttached) {
@@ -2227,13 +2820,15 @@ struct UiProbe {
     }
     if (shouldFocus) {
       setTimeout(() => {
-        if (!this.imeActive || this.imeAttached) {
+        if (!this.imeActive) {
           return
         }
         try {
           this.getUIContext().getFocusController().requestFocus('slint-ime-input')
           setTimeout(() => {
-            if (this.imeActive && !this.imeAttached) {
+            // 每次新聚焦都重新 attach：上一次字段失焦时只是 hideTextInput，
+            // imeAttached 仍为 true，若在这里跳过，第二次点开字段键盘就再也不弹（r151）。
+            if (this.imeActive) {
               this.attachIme()
             }
           }, 0)
@@ -2321,12 +2916,34 @@ struct UiProbe {
       selection: { start: Math.min(cursor, anchor), end: Math.max(cursor, anchor) },
       newEditBox: true,
     }
-    this.imeService.attach(true, config).then(() => {
+    const service = this.imeService
+    service.attach(true, config).then(() => {
+      if (!this.imeActive) {
+        return
+      }
       this.imeAttached = true
+      this.imeAttachFailures = 0
       this.registerImeListeners()
       hilog.info(0x0000, 'uiProbe', '%{public}s', `IME attached cursor=${cursor}`)
+      // attach 只建立会话；PC/2in1 上物理键盘在位时不一定自动弹软键盘，
+      // 显式请一次，保证新建项目名称框点开就有键盘（r151）。
+      try {
+        service.showTextInput().catch((err: Error) => {
+          hilog.warn(0x0000, 'uiProbe', '%{public}s', `IME show failed: ${err.message}`)
+        })
+      } catch (err) {
+        hilog.warn(0x0000, 'uiProbe', '%{public}s', `IME show failed: ${String(err)}`)
+      }
     }).catch((err: Error) => {
       hilog.error(0x0000, 'uiProbe', '%{public}s', `IME attach failed: ${err.message}`)
+      if (this.imeActive && this.imeAttachFailures < 2) {
+        this.imeAttachFailures += 1
+        setTimeout(() => {
+          if (this.imeActive && !this.imeAttached) {
+            this.attachIme()
+          }
+        }, 400)
+      }
     })
   }
 
@@ -2354,6 +2971,16 @@ struct UiProbe {
     this.syncSystemDark()
     this.syncSystemFontScale()
     this.syncSystemLocale()
+    // 刘海/挖孔：界面仍从窗口顶边开始（safe insets 只留给弹层和面板用），
+    // 标题栏按挖孔的位置把项目名挪开（r152）。
+    try {
+      hilog.info(0x0000, 'uiProbe', '%{public}s', concatOhos.uiSetSafeInsets(this.safeAreaTopPx, 0, 0, 0))
+      const notchScale: number = this.uiScale > 0 ? this.uiScale : 1
+      hilog.info(0x0000, 'uiProbe', '%{public}s',
+        concatOhos.uiSetNotch(this.safeAreaNotchLeftPx / notchScale, this.safeAreaNotchWidthPx / notchScale))
+    } catch (err) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `safe insets failed: ${String(err)}`)
+    }
     const opened: string = this.renderMode === 'gl'
       ? concatOhos.uiOpenOfficialGl(surfaceId, rasterWidth, rasterHeight, density)
       : concatOhos.uiOpenOfficial(surfaceId, rasterWidth, rasterHeight, density)
@@ -2378,6 +3005,21 @@ struct UiProbe {
   // （和「Open project」选完文件夹是同一条路）。
   private onPendingProjectChanged(): void {
     this.consumePendingProject()
+  }
+
+  // 避让区在开窗后变化（进全屏/窗口移动）：把新值送回已经跑起来的窗口。
+  private onSafeAreaTopChanged(): void {
+    if (!this.opened) {
+      return
+    }
+    try {
+      hilog.info(0x0000, 'uiProbe', '%{public}s', concatOhos.uiSetSafeInsets(this.safeAreaTopPx, 0, 0, 0))
+      const notchScale: number = this.uiScale > 0 ? this.uiScale : 1
+      hilog.info(0x0000, 'uiProbe', '%{public}s',
+        concatOhos.uiSetNotch(this.safeAreaNotchLeftPx / notchScale, this.safeAreaNotchWidthPx / notchScale))
+    } catch (err) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `safe insets update failed: ${String(err)}`)
+    }
   }
 
   private consumePendingProject(): void {
@@ -2463,7 +3105,170 @@ struct UiProbe {
     this.open(surfaceId, width, height)
   }
 
+  // 输入法开着时返回键先收键盘（M3-b，docs/145 §四遗留）。收起后重设
+  // imeActive，再打一个 400 ms 的窗口，避免同一次 Back 又冒到 onBackPress
+  // 把工程关掉。
+  private dismissImeForBack(): void {
+    hilog.info(0x0000, 'uiProbe', '%{public}s', 'back: dismiss keyboard first')
+    this.imeBackAt = Date.now()
+    this.imeActive = false
+    this.imeAttachFailures = 0
+    this.previewText = ''
+    this.previewStart = -1
+    if (this.imeService !== null && this.imeAttached) {
+      this.imeService.hideTextInput().catch(() => undefined)
+    }
+    try {
+      this.imeTextController.stopEditing()
+      this.getUIContext().getFocusController().clearFocus()
+    } catch (err) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `ime dismiss failed: ${String(err)}`)
+    }
+  }
+
+  // 编辑器里的返回键（r160）：先收原生层，再把「返回」当成离开工程。
+  // 以前这里返回 false，SceneBoard 会把窗口缩到桌面；现在无浮层时走
+  // File→关闭项目同一条路（保存后回原生首页）。Slint 模态浮层开着
+  // （chromeBlocked）时不能关工程，吞掉按键，等用户按浮层自己的关闭。
+  private editorBack(): boolean {
+    const now = Date.now()
+    if (now - this.lastBackAt < 500) {
+      return true
+    }
+    this.lastBackAt = now
+    if (this.chromeBlocked) {
+      hilog.info(0x0000, 'uiProbe', '%{public}s', 'back swallowed: slint sheet is up')
+      return true
+    }
+    hilog.info(0x0000, 'uiProbe', '%{public}s', 'back: close project -> native home')
+    this.chromeDispatch('chrome.menu', JSON.stringify('close-project'))
+    return true
+  }
+
+  onBackPress(): boolean {
+    // 键盘开着：Back 只收键盘，不关浮层/工程。
+    if (this.imeActive) {
+      this.dismissImeForBack()
+      return true
+    }
+    if (Date.now() - this.imeBackAt < 400) {
+      return true
+    }
+    if (this.shellVisible) {
+      this.closeShell()
+      return true
+    }
+    // 顶栏菜单开着：返回键只收菜单，不关工程（M2-b）。
+    if (this.chromeVisible && this.chromeHasMenu) {
+      this.chromeCloseMenuToken += 1
+      this.chromeHasMenu = false
+      return true
+    }
+    if (this.homeVisible && this.homeHasSheet) {
+      this.homeDispatch('home.dismiss', 'null')
+      return true
+    }
+    if (this.chromeVisible) {
+      return this.editorBack()
+    }
+    return false
+  }
+
+  // 原生浮层里，物理键先到这里：Shortcuts 页正在听一个和弦时，把 keyCode
+  // 与修饰键交给 Rust（`uiShellKey`）；不在听的时候它什么也不做。
+  private shellKeyChord(event: KeyEvent): void {
+    let shift = false
+    let alt = false
+    let control = false
+    let meta = false
+    try {
+      shift = event.getModifierKeyState?.(['Shift']) === true
+      alt = event.getModifierKeyState?.(['Alt']) === true
+      control = event.getModifierKeyState?.(['Ctrl']) === true
+    } catch (err) {
+      hilog.debug(0x0000, 'shell', '%{public}s', `modifiers: ${String(err)}`)
+    }
+    try {
+      const result = concatOhos.uiShellKey(event.keyCode, shift, alt, control, meta)
+      hilog.info(0x0000, 'shell', '%{public}s',
+        `uiShellKey ${event.keyCode} shift=${shift} alt=${alt} ctrl=${control} -> ${result}`)
+    } catch (err) {
+      hilog.error(0x0000, 'shell', '%{public}s', `uiShellKey: ${String(err)}`)
+    }
+  }
+
+  // 隐藏输入框在 IME 之前拿到物理键：不在编辑字段时全部交给编辑器并吞掉，
+  // 否则 Ctrl+Z 会先在输入法里组出一个 z（r160）。
+  private preImeKey(event: KeyEvent): boolean {
+    if (this.imeActive) {
+      // 输入态按 Back：先收键盘，别让事件掉到编辑器里关工程（docs/145 §四）。
+      if (event.keyCode === 2) {
+        if (event.type === KeyType.Down) {
+          this.dismissImeForBack()
+        }
+        return true
+      }
+      return false
+    }
+    this.forwardKeyEvent(event)
+    return true
+  }
+
   private forwardKeyEvent(event: KeyEvent): boolean {
+    // 输入法激活时 Back 只收键盘（与 preImeKey 同一条；有的设备不派给 PreIme）。
+    if (event.keyCode === 2 && this.imeActive) {
+      if (event.type === KeyType.Down) {
+        this.dismissImeForBack()
+      }
+      return true
+    }
+    if (Date.now() - this.imeBackAt < 400 && event.keyCode === 2) {
+      return true
+    }
+    // 顶栏菜单是原生层：开着的时候按键归它（返回收菜单），编辑器
+    // 快捷键一条也不该在这时被按下（M2-b）。
+    if (this.chromeVisible && this.chromeHasMenu) {
+      if (event.type === KeyType.Down && event.keyCode === 2) {
+        this.chromeCloseMenuToken += 1
+        this.chromeHasMenu = false
+      }
+      return true
+    }
+    if (this.homeVisible) {
+      if (event.type === KeyType.Down && event.keyCode === 2 && this.homeHasSheet) {
+        this.homeDispatch('home.dismiss', 'null')
+        return true
+      }
+      // Tab 交给 ArkUI 焦点系统，让首页控件按树序走一遍（M3-b）。
+      if (event.keyCode === 2049) {
+        return false
+      }
+      // The home is native: keys belong to its fields or to nothing, never to
+      // the editor shortcuts Slint would still be listening for.
+      return this.homeHasSheet
+    }
+    if (this.shellVisible) {
+      // Tab 是焦点遍历，不是快捷键；别在 shellKeyChord 里吞掉（M3-b）。
+      if (event.keyCode === 2049) {
+        return false
+      }
+      if (event.type === KeyType.Down) {
+        if (event.keyCode === 2) {
+          this.closeShell()
+        } else {
+          this.shellKeyChord(event)
+        }
+      }
+      return true
+    }
+    // 编辑器没有原生浮层：返回键在这里接管，别让它落到 SceneBoard
+    // 把窗口缩到桌面（r160）。抬起也吞掉，免得系统把整次按键补回去。
+    if (this.chromeVisible && event.keyCode === 2) {
+      if (event.type === KeyType.Down) {
+        return this.editorBack()
+      }
+      return true
+    }
     hilog.info(0x0000, 'uiProbe', '%{public}s',
       `key t=${event.type} c=${event.keyCode} ts=${event.timestamp}`)
     const code = event.keyCode
@@ -2519,6 +3324,120 @@ struct UiProbe {
     return consume
   }
 
+  /// 上架合规：隐私政策的一段（标题 + 正文）。
+  @Builder
+  privacyParagraph(title: string, body: string) {
+    Column({ space: 6 }) {
+      Text(title)
+        .fontSize(15)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.systemDark ? '#F5F5F7' : '#12141A')
+      Text(body)
+        .fontSize(13)
+        .lineHeight(20)
+        .fontColor(this.systemDark ? '#C7C7CC' : '#3C4149')
+        .width('100%')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /// 上架合规：首次启动的隐私政策同意。全屏挡住界面，同意前不进入产品；
+  /// 拒绝则退出应用。文案与应用实际行为一致：不收集、只在用户操作时联网、
+  /// 麦克风仅旁白、后台任务仅导出。
+  @Builder
+  privacyDialog() {
+    Stack({ alignContent: Alignment.Center }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#99000000')
+        .onClick(() => {
+        })
+
+      Column({ space: 16 }) {
+        Text('欢迎使用 PerlumeCut')
+          .fontSize(26)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.systemDark ? '#F5F5F7' : '#12141A')
+        Text('开始剪辑前，请阅读并同意下面的隐私政策。')
+          .fontSize(14)
+          .fontColor(this.systemDark ? '#A0A0A6' : '#5A5F66')
+
+        Scroll() {
+          Column({ space: 14 }) {
+            this.privacyParagraph('总则',
+              'PerlumeCut 是一款在本机完成剪辑的视频编辑器：没有账号、没有云同步，也不会上传你的素材、工程或字幕。')
+            this.privacyParagraph('我们收集什么',
+              '不收集。应用不含埋点、崩溃上报、广告或第三方统计 SDK，不读取 OAID 等设备标识符，也不申请位置、通讯录、相册遍历等权限。')
+            this.privacyParagraph('权限与用途',
+              '· 网络（INTERNET）：仅在你点「下载模型」或「检查更新」时联网，请求不包含素材或工程内容。\n' +
+              '· 麦克风（MICROPHONE）：仅在你录制旁白时申请；拒绝后其余功能不受影响。\n' +
+              '· 后台任务（KEEP_BACKGROUND_RUNNING）：仅在视频导出期间保持任务，导出结束即停止。')
+            this.privacyParagraph('本地数据',
+              '工程、缓存、模型与日志保存在应用沙箱内，卸载即删除；导出只写入你通过系统文件或相册选择器指定的位置。')
+            this.privacyParagraph('第三方组件',
+              '应用包含 Concat（AGPL-3.0）、Slint（GPL-3.0）、FFmpeg（LGPL）、whisper.cpp、ONNX Runtime 等开源组件，完整许可证随应用提供。')
+            this.privacyParagraph('变更与联系',
+              '政策变更随版本更新在本页体现。问题可通过应用内「报告问题」或应用商店页的客服邮箱联系。')
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+        }
+        .width('100%')
+        .height(360)
+        .scrollBar(BarState.Auto)
+        .edgeEffect(EdgeEffect.Spring)
+
+        Row({ space: 12 }) {
+          Button('不同意并退出')
+            .fontSize(15)
+            .fontColor(this.systemDark ? '#F5F5F7' : '#12141A')
+            .backgroundColor(this.systemDark ? '#2C2C2E' : '#F1F2F4')
+            .height(44)
+            .borderRadius(22)
+            .onClick(() => this.declinePrivacy())
+          Button('同意并继续')
+            .fontSize(15)
+            .fontColor('#FFFFFF')
+            .backgroundColor('#2E6BFF')
+            .height(44)
+            .borderRadius(22)
+            .onClick(() => {
+              try {
+                const context = this.getUIContext().getHostContext() as common.UIAbilityContext
+                writePrivacyAccepted(context)
+              } catch (err) {
+                hilog.error(0x0000, 'uiProbe', '%{public}s', `privacy persist failed: ${String(err)}`)
+              }
+              this.privacyAccepted = 'true'
+              hilog.info(0x0000, 'uiProbe', '%{public}s', 'privacy policy accepted')
+            })
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.End)
+      }
+      .width(720)
+      .padding(28)
+      .borderRadius(26)
+      .backgroundColor(this.systemDark ? '#1C1C1E' : '#FFFFFF')
+      .shadow({ radius: 40, color: '#33000000', offsetY: 16 })
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  /// 拒绝隐私政策：按系统规范退出，不进入任何界面。
+  private declinePrivacy(): void {
+    hilog.info(0x0000, 'uiProbe', '%{public}s', 'privacy policy declined, exiting')
+    try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext
+      context.terminateSelf()
+    } catch (err) {
+      hilog.error(0x0000, 'uiProbe', '%{public}s', `terminateSelf failed: ${String(err)}`)
+    }
+  }
+
   @Builder
   surfaceView() {
     XComponent({ id: 'slint-ui', type: XComponentType.SURFACE, controller: this.controller, libraryname: 'concat_ohos' })
@@ -2570,8 +3489,12 @@ struct UiProbe {
         .type(this.imeInputType)
         .caretPosition(this.imeCursor)
         .enableKeyboardOnFocus(false)
-        .focusable(this.imeActive)
+        // 常驻可聚焦：若跟着 imeActive 开关，状态刷新慢一拍时 requestFocus 会落空（r151）。
+        .focusable(true)
         .onKeyEvent((event: KeyEvent) => this.forwardKeyEvent(event))
+        // 输入法之前先截住：不在编辑字段时（imeActive=false）隐藏输入框不该
+        // 把 Ctrl+Z 的字面 z 拿去组词，全部转给编辑器；在编辑时才放给 IME。
+        .onKeyPreIme((event: KeyEvent) => this.preImeKey(event))
         .hitTestBehavior(HitTestMode.None)
 
       // 左下角透明热区：点一下切换 HUD，方便收起后再叫出来。
@@ -2581,7 +3504,9 @@ struct UiProbe {
         .position({ x: 0, y: '96%' })
         .backgroundColor('#00000001')
         .onClick(() => {
-          this.hudVisible = !this.hudVisible
+          if (!this.homeVisible) {
+            this.hudVisible = !this.hudVisible
+          }
         })
 
       if (this.hudVisible) {
@@ -2723,11 +3648,184 @@ struct UiProbe {
             })
         }
         .position({ x: 8, y: 132 })
+
+        // Phase 6 M0 样机入口：材质 / 无材质 / 自定义卡片 / 关闭。
+        Row({ space: 8 }) {
+          Button('M0 材质')
+            .fontSize(10)
+            .height(28)
+            .backgroundColor('#3A8F5E')
+            .onClick(() => this.openM0('material'))
+          Button('M0 无材质')
+            .fontSize(10)
+            .height(28)
+            .backgroundColor('#3A8F5E')
+            .onClick(() => this.openM0('plain'))
+          Button('M0 卡片')
+            .fontSize(10)
+            .height(28)
+            .backgroundColor('#3A8F5E')
+            .onClick(() => this.openM0('custom'))
+          Button('M0 关')
+            .fontSize(10)
+            .height(28)
+            .backgroundColor('#8A5A00')
+            .onClick(() => this.closeM0())
+        }
+        .position({ x: 8, y: 176 })
+
+        Button('M0 页面')
+          .fontSize(10)
+          .height(28)
+          .backgroundColor('#3A8F5E')
+          .position({ x: 400, y: 176 })
+          .onClick(() => this.openM0('page'))
+
+        // Phase 6 M1 入口：不点 Slint 的齿轮也能把原生浮层叫出来对稿；
+        // 壳开关切回 slint 就是回退路（进程内生效，下次启动仍 hybrid）。
+        Row({ space: 8 }) {
+          Button('原生设置')
+            .fontSize(10)
+            .height(28)
+            .backgroundColor('#1F6FEB')
+            .onClick(() => {
+              hilog.info(0x0000, 'uiProbe', '%{public}s', concatOhos.uiShellOpen('settings', 0))
+            })
+          Button('原生文档')
+            .fontSize(10)
+            .height(28)
+            .backgroundColor('#1F6FEB')
+            .onClick(() => {
+              hilog.info(0x0000, 'uiProbe', '%{public}s', concatOhos.uiShellOpen('docs', 0))
+            })
+          Button('原生报告')
+            .fontSize(10)
+            .height(28)
+            .backgroundColor('#1F6FEB')
+            .onClick(() => {
+              hilog.info(0x0000, 'uiProbe', '%{public}s', concatOhos.uiShellOpen('report', 1))
+            })
+          Button(this.shellHybrid ? '壳 hybrid' : '壳 slint')
+            .fontSize(10)
+            .height(28)
+            .backgroundColor(this.shellHybrid ? '#2E6BFF' : '#8A5A00')
+            .onClick(() => {
+              const mode: string = this.shellHybrid ? 'slint' : 'hybrid'
+              hilog.info(0x0000, 'uiProbe', '%{public}s',
+                `shell set mode ${mode} -> ${concatOhos.uiShellSetMode(mode)}`)
+              this.shellHybrid = !this.shellHybrid
+              if (mode === 'slint') {
+                this.hideShell(false)
+                this.hideHome()
+                this.hideChrome()
+              }
+            })
+        }
+        .position({ x: 720, y: 176 })
+      }
+
+      // P1：页面内 overlay。不建 Dialog 子窗口，用来对比打开耗时与 backdropBlur 取样。
+      if (this.m0PageVisible) {
+        Stack({ alignContent: Alignment.Center }) {
+          Column()
+            .width('100%')
+            .height('100%')
+            .backgroundColor('#66000000')
+            .onClick(() => {
+            })
+
+          Column({ space: 16 }) {
+            Text('M0 · 页面内浮层（无子窗口）')
+              .fontSize(26)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#12141A')
+            Text('如果这层背后是糊掉的编辑器，说明同窗 backdropBlur 能取到 XComponent；' +
+              '如果只是均匀半透明白，就说明取不到。')
+              .fontSize(14)
+              .fontColor('#333333')
+              .width('100%')
+            Button('关闭页面浮层')
+              .width(180)
+              .height(44)
+              .fontSize(16)
+              .backgroundColor('#2E6BFF')
+              .fontColor('#FFFFFF')
+              .borderRadius(22)
+              .onClick(() => this.closeM0())
+          }
+          .width(760)
+          .height(420)
+          .padding(28)
+          .backgroundColor('#4DFFFFFF')
+          .backgroundBlurStyle(BlurStyle.Thin)
+          .borderRadius(26)
+          .border({ width: 1, color: '#33FFFFFF' })
+          .alignItems(HorizontalAlign.Start)
+          .onAreaChange(() => {
+            if (this.m0PageVisible && this.m0PageShownAt === 0) {
+              this.m0PageShownAt = Date.now()
+              const openMs = this.m0RequestAt > 0 ? this.m0PageShownAt - this.m0RequestAt : -1
+              hilog.info(0x0000, 'uiProbe', '%{public}s', `m0 page appeared openMs=${openMs}`)
+            }
+          })
+        }
+        .width('100%')
+        .height('100%')
+      }
+
+      // Phase 6 M2-a：原生首页。它盖住 Slint 的启动页（Slint 侧由
+      // `native-home` 同时收起自己的启动页与标题条），工程打开即退场。
+      if (this.homeVisible) {
+        HomeLayer({
+          snapshotJson: this.homeSnapshot,
+          themeJson: this.shellThemeJson,
+          safeTop: px2vp(this.safeAreaTopPx),
+          onAction: (action: string, payload: string) => this.homeDispatch(action, payload),
+          onSheetVisibility: (open: boolean) => {
+            this.homeHasSheet = open
+          }
+        })
+      }
+
+      // Phase 6 M2-b：原生编辑器顶栏。工程打开时盖在 Slint 窗口顶部
+      // 48vp（Slint 同时把标题条收起并预留同高的空白），菜单与浮层
+      // 都由 ArkUI 画；空白区域不拦截 XComponent 的触摸。
+      if (this.chromeVisible) {
+        EditorChrome({
+          snapshotJson: this.chromeSnapshot,
+          themeJson: this.chromeThemeJson,
+          safeTop: px2vp(this.safeAreaTopPx),
+          closeMenuToken: this.chromeCloseMenuToken,
+          onAction: (action: string, payload: string) => this.chromeDispatch(action, payload),
+          onMenuVisibility: (open: boolean) => {
+            this.chromeHasMenu = open
+          }
+        })
+      }
+
+      // Phase 6 M1：原生设置/文档/报告浮层。页面内层级，覆盖 XComponent；
+      // 打开时 uiPause 停 Slint 出帧，关闭时 uiResume 并交还键盘焦点。
+      if (this.shellVisible) {
+        ShellOverlay({
+          kind: this.shellKind,
+          snapshotJson: this.shellSnapshot,
+          themeJson: this.shellThemeJson,
+          onClose: () => this.closeShell(),
+          onAction: (action: string, payload: string) => this.shellDispatch(action, payload)
+        })
+      }
+
+      // 上架合规：首次启动的隐私政策同意，盖在所有产品 UI 之上。
+      if (this.privacyAccepted !== 'true') {
+        this.privacyDialog()
       }
     }
     .onKeyEvent((event: KeyEvent) => this.forwardKeyEvent(event))
     .width('100%')
     .height('100%')
+    // 根容器也可聚焦：原生首页/浮层请求焦点时不能报「unfocusable ancestor」，
+    // Tab 才能从容器进入子控件（M3-b）。
+    .focusable(true)
     .backgroundColor('#000000')
   }
 }

@@ -94,27 +94,21 @@ pub fn shown<'a>(
     shown
 }
 
-/// The official site, which the guides and the developer docs are pages of.
-const SITE: &str = "https://concat.standalones.org";
-/// The repository: the code, the issues, the releases.
-pub const REPOSITORY: &str = "https://github.com/jub0t/Concat";
+/// The repository: this build's own home, the PerlumeCut project, where its
+/// code, its issues and its releases are. Not the upstream Concat's: the
+/// launch screen's GitHub card goes here.
+pub const REPOSITORY: &str = "https://github.com/iifzx/perlumecut";
 
 /// Where each of the launch screen's links goes, by the name the screen
-/// sends. One table, so a moved page is one line here. Every address is a
-/// page of the website's own content - src/content/guides in its
-/// repository - or the repository's, and None for a name nobody sends.
-/// "shortcuts" is not here: it opens Settings, not a page.
+/// sends. "guides" and "report" are not here: they open pages that travel
+/// with the app (see `panes::info`), not addresses. "shortcuts" is not here
+/// either: it opens Settings.
 pub fn link(name: &str) -> Option<String> {
     Some(match name {
-        "guides" => format!("{SITE}/guides/"),
-        "report" => format!("{SITE}/guides/report-a-problem/"),
         "github" => REPOSITORY.to_owned(),
-        // The gradient card: this version's "What's new" post on the
-        // website's blog, the polished telling of its release notes.
-        "news" => format!(
-            "{SITE}/blog/whats-new-in-{}/",
-            env!("CARGO_PKG_VERSION").replace('.', "-")
-        ),
+        // The gradient card: this version's place in the repository's
+        // releases, which is where what a build changed is told.
+        "news" => format!("{REPOSITORY}/releases/tag/v{}", env!("CARGO_PKG_VERSION")),
         // The notes for the release this build is, under the tag the
         // release workflow pushes.
         "release-notes" => format!("{REPOSITORY}/releases/tag/v{}", env!("CARGO_PKG_VERSION")),
@@ -199,7 +193,7 @@ fn default_location() -> String {
     location
 }
 
-/// Where a new project goes on `os`: a Concat folder on the desktop. The
+/// Where a new project goes on `os`: a PerlumeCut folder on the desktop. The
 /// desktop the system names, not `~/Desktop`: on Windows OneDrive often
 /// moves it, and on Linux it is called what the desktop's language calls
 /// it. A phone has no desk. An Android phone's projects live at the top of
@@ -207,13 +201,16 @@ fn default_location() -> String {
 /// app's Documents, the one folder of its sandbox the Files app can show:
 /// `~/Desktop` there is a folder the app is not allowed to make, and every
 /// new project failed with EPERM. https://github.com/jub0t/Concat/issues/299
+/// The folder a new project is made in, named for the product (r163).
+const PROJECT_FOLDER: &str = "PerlumeCut";
+
 fn location_on(os: &str, desktop: Option<PathBuf>, home: impl Fn(&str) -> String) -> String {
     match os {
-        "android" => home("Concat"),
-        "ios" => home("Documents/Concat"),
+        "android" => home(PROJECT_FOLDER),
+        "ios" => home(&format!("Documents/{PROJECT_FOLDER}")),
         _ => desktop
-            .map(|desktop| desktop.join("Concat").to_string_lossy().into_owned())
-            .unwrap_or_else(|| home("Desktop/Concat")),
+            .map(|desktop| desktop.join(PROJECT_FOLDER).to_string_lossy().into_owned())
+            .unwrap_or_else(|| home(&format!("Desktop/{PROJECT_FOLDER}"))),
     }
 }
 
@@ -369,6 +366,14 @@ impl StartPane {
                     studio.handle(crate::panes::Msg::Settings(SettingsMsg::PageChanged(
                         SHORTCUTS_PAGE,
                     )));
+                    return;
+                }
+                // The guide and the report page are the app's own, not the
+                // upstream site's: they open inside the window, online or not.
+                if name == "guides" || name == "report" {
+                    use crate::panes::info::{DOCS, FEEDBACK, InfoMsg};
+                    let page = if name == "report" { FEEDBACK } else { DOCS };
+                    studio.handle(crate::panes::Msg::Info(InfoMsg::Open(page)));
                     return;
                 }
                 let Some(url) = link(&name) else {
@@ -626,15 +631,15 @@ mod tests {
         let desktop = || Some(PathBuf::from("/desk"));
         assert_eq!(
             location_on("ios", desktop(), home),
-            "/home/Documents/Concat"
+            "/home/Documents/PerlumeCut"
         );
-        assert_eq!(location_on("ios", None, home), "/home/Documents/Concat");
-        assert_eq!(location_on("android", None, home), "/home/Concat");
+        assert_eq!(location_on("ios", None, home), "/home/Documents/PerlumeCut");
+        assert_eq!(location_on("android", None, home), "/home/PerlumeCut");
         assert_eq!(
             PathBuf::from(location_on("macos", desktop(), home)),
-            Path::new("/desk").join("Concat")
+            Path::new("/desk").join("PerlumeCut")
         );
-        assert_eq!(location_on("linux", None, home), "/home/Desktop/Concat");
+        assert_eq!(location_on("linux", None, home), "/home/Desktop/PerlumeCut");
     }
 
     /// The next untitled name skips every folder already there, and starts
