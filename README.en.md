@@ -14,6 +14,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/AppGallery-1.0.0-CF0A2C" alt="AppGallery" />
+    <img src="https://img.shields.io/github/actions/workflow/status/iifzx/perlumecut/checks.yml?label=checks" alt="Checks" />
     <img src="https://img.shields.io/github/v/release/iifzx/perlumecut?label=release" alt="Release" />
     <img src="https://img.shields.io/github/stars/iifzx/perlumecut?style=flat" alt="Stars" />
     <img src="https://img.shields.io/github/issues/iifzx/perlumecut" alt="Issues" />
@@ -111,7 +112,8 @@ Git Bash, CMake and Ninja.
 Signing: `projects/build-profile.json5` ships without any signing configuration. On first open,
 go to **File → Project Structure → Signing Configs** and either generate an automatic signature
 or fill in your own certificate, profile and `.p12`. Never commit `.p12`, `.cer`, `.p7b` or the
-machine-specific signing config (`.gitignore` already covers them).
+machine-specific signing config (`.gitignore` already covers them). The full flow and release
+provenance are in [docs/SIGNING.md](docs/SIGNING.md).
 
 The details and pitfalls are in `docs/` (Chinese): toolchain in `docs/02`, FFmpeg in `docs/03`,
 engine on device in `docs/04`, hardware codecs in `docs/06`. If you get stuck, check the
@@ -132,6 +134,9 @@ engine on device in `docs/04`, hardware codecs in `docs/06`. If you get stuck, c
 
 - [Porting log index](docs/README.md): 156 entries from architecture evaluation to release, with on-device data and pitfalls.
 - [FAQ](docs/FAQ.md): devices, installation, models, export, building and licensing.
+- [Keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md): defaults for an external keyboard and how to rebind.
+- [Signing and distribution](docs/SIGNING.md): AppGallery, DevEco signing, files never to commit.
+- [Translating](TRANSLATING.md): locale format, adding a language, checks.
 - [Contributing](CONTRIBUTING.md): code layout, commit conventions, files not to commit.
 - [Security](SECURITY.md): vulnerability reporting and supported versions.
 - [Support](SUPPORT.md): what to read first, where to ask, what to include.
@@ -153,11 +158,15 @@ Under AGPL-3.0 section 13, anyone who uses this application (including over a ne
 to the corresponding source: that source is this repository, and AppGallery 1.0.0 corresponds to
 tag `v1.0.0`.
 
+The **PerlumeCut name and logo are not covered by AGPL**; see [TRADEMARK.md](TRADEMARK.md) for
+forks, modified builds and icon use. The upstream Concat name and logo belong to Jareer Abdullah.
+
 ## Contributing
 
 Please open an [issue](https://github.com/iifzx/perlumecut/issues) for bugs and ideas, and read
-[CONTRIBUTING.md](CONTRIBUTING.md) before sending code. Report security issues privately as
-described in [SECURITY.md](SECURITY.md). The
+[CONTRIBUTING.md](CONTRIBUTING.md) before sending code; for UI text, read
+[TRANSLATING.md](TRANSLATING.md). Report security issues privately as described in
+[SECURITY.md](SECURITY.md). The
 [good first issue](https://github.com/iifzx/perlumecut/labels/good%20first%20issue) label is a good
 place to start.
 

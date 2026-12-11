@@ -1,0 +1,17 @@
+# Dependabot 每周检查 GitHub Actions 的版本，合成一个 PR，CI 会像普通 PR 一样跑。
+#
+# Cargo 依赖暂不自动开 PR：这个工作区要 OHOS NDK、FFmpeg 与 whisper.cpp 的交叉构建
+# 才能验证，GitHub 托管的 runner 没有这些，自动升级 PR 只能跑文档检查。安全更新仍会
+# 通过 Dependabot alerts 提示，由维护者在本机验证后手动升级。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

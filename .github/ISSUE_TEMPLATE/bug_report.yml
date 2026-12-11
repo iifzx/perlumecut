@@ -57,6 +57,14 @@ body:
     validations:
       required: true
   - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: 设置 → 关于 → 分享日志，把生成的文件拖进来。发之前检查是否含私人素材路径。
+      placeholder: 拖入日志文件
+    validations:
+      required: false
+  - type: textarea
     id: extra
     attributes:
       label: 其他信息

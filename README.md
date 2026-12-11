@@ -14,6 +14,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/AppGallery-1.0.0-CF0A2C" alt="AppGallery" />
+    <img src="https://img.shields.io/github/actions/workflow/status/iifzx/perlumecut/checks.yml?label=checks" alt="Checks" />
     <img src="https://img.shields.io/github/v/release/iifzx/perlumecut?label=release" alt="Release" />
     <img src="https://img.shields.io/github/stars/iifzx/perlumecut?style=flat" alt="Stars" />
     <img src="https://img.shields.io/github/issues/iifzx/perlumecut" alt="Issues" />
@@ -109,6 +110,7 @@ OHOS NDK（脚本默认 `D:/ohos-ndk`）、Git Bash、CMake + Ninja。
 关于签名：仓库里的 `projects/build-profile.json5` 不含任何签名配置。首次打开工程时在
 **File → Project Structure → Signing Configs** 里勾选自动签名，或填入自己的发布证书、Profile 与 `.p12`。
 `.p12`、`.cer`、`.p7b` 和本机写回的签名配置都不要提交（`.gitignore` 已排除）。
+完整流程与发布来源见 [docs/SIGNING.md](docs/SIGNING.md)。
 
 细节与坑位都在 `docs/`：工具链见 `docs/02`，FFmpeg 见 `docs/03`，引擎上机见 `docs/04`，硬编解码见 `docs/06`。
 构建或签名卡住时，先看 [FAQ](docs/FAQ.md) 与 [SUPPORT](SUPPORT.md)。
@@ -128,6 +130,9 @@ OHOS NDK（脚本默认 `D:/ohos-ndk`）、Git Bash、CMake + Ninja。
 
 - [移植日志索引](docs/README.md)：从架构评估到上架的 156 篇记录，含真机数据与踩坑。
 - [常见问题](docs/FAQ.md)：设备、安装、模型、导出、构建与许可证。
+- [键盘快捷键](docs/KEYBOARD_SHORTCUTS.md)：外接键盘的默认键位与改键方式。
+- [签名与分发](docs/SIGNING.md)：应用市场发布、DevEco 签名、不要提交的文件。
+- [翻译指南](TRANSLATING.md)：语言包结构、新增语言与检查脚本。
 - [参与指南](CONTRIBUTING.md)：代码结构、提交约定、不要提交的文件。
 - [安全说明](SECURITY.md)：漏洞报告方式与支持范围。
 - [获取帮助](SUPPORT.md)：提问前先看什么、在哪里问、需要附哪些信息。
@@ -146,10 +151,14 @@ LGPL-2.1-or-later 静态链接。第三方组件、版本与对应源码见 [NOT
 依 AGPL-3.0 第 13 条，使用本应用（包括通过网络使用）的人有权获得对应源码：源码即本仓库，
 商店发布的 1.0.0 对应 tag `v1.0.0`。
 
+PerlumeCut 的**名称与图标不在 AGPL 授权范围内**；修改版分发、Fork 命名与图标使用见
+[TRADEMARK.md](TRADEMARK.md)。上游 Concat 的名称与图标归 Jareer Abdullah 所有。
+
 ## 参与
 
 问题与建议请开 [Issue](https://github.com/iifzx/perlumecut/issues)；提交代码前请读
-[CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
+[CONTRIBUTING.md](CONTRIBUTING.md)，改界面文字请看 [TRANSLATING.md](TRANSLATING.md)。
+安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 也欢迎先看 [good first issue](https://github.com/iifzx/perlumecut/labels/good%20first%20issue) 标签。
 
 如果 PerlumeCut 对你有用，点一个 **Star** 能让更多人看到它。

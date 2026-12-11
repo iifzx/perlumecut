@@ -32,9 +32,14 @@ REQUIRED = [
     "SECURITY.md",
     "SUPPORT.md",
     "CODE_OF_CONDUCT.md",
+    "TRANSLATING.md",
+    "TRADEMARK.md",
     "docs/FAQ.md",
+    "docs/SIGNING.md",
+    "docs/KEYBOARD_SHORTCUTS.md",
     "docs/README.md",
     ".github/CODEOWNERS",
+    ".github/dependabot.yml",
 ]
 
 FORBIDDEN_SUFFIXES = {
@@ -74,7 +79,11 @@ LINK_DOCS = [
     "CODE_OF_CONDUCT.md",
     "CHANGELOG.md",
     "PRIVACY.md",
+    "TRANSLATING.md",
+    "TRADEMARK.md",
     "docs/FAQ.md",
+    "docs/SIGNING.md",
+    "docs/KEYBOARD_SHORTCUTS.md",
     "docs/README.md",
 ]
 

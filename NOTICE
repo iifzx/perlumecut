@@ -17,7 +17,7 @@ AGPL-3.0-or-later 发布。完整许可证文本见同目录 LICENSE。
    许可证：AGPL-3.0-or-later
    源码：https://github.com/jub0t/Concat
 
-2. Slint 1.18.1（UI 工具包，软件渲染器）
+2. Slint 1.18.1（UI 工具包；OHOS 后端默认 EGL + femtovg GPU 渲染，软件渲染保底）
    许可证：GPL-3.0-only / Slint Royalty-free 2.0 / 商业许可 三选一
    本应用整体以 AGPL-3.0-or-later 发布，Slint 依 GPL-3.0-only 与之结合
    （AGPL-3.0 第 13 条允许与 GPL-3.0 作品结合）。

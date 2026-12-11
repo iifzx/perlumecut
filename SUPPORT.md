@@ -4,8 +4,9 @@
 
 1. [FAQ](docs/FAQ.md)：设备、安装、模型、导出、构建与许可证。
 2. [README](README.md#从源码构建)：依赖、构建步骤与签名。
-3. [docs/README.md](docs/README.md)：156 篇移植日志，按阶段编号；构建问题多在 `02`–`06`。
-4. [现有 Issue](https://github.com/iifzx/perlumecut/issues?q=is%3Aissue)：先用关键词搜一遍，避免重复。
+3. [签名与分发](docs/SIGNING.md)：DevEco 签名、应用市场发布、不要提交的文件。
+4. [docs/README.md](docs/README.md)：156 篇移植日志，按阶段编号；构建问题多在 `02`–`06`。
+5. [现有 Issue](https://github.com/iifzx/perlumecut/issues?q=is%3Aissue)：先用关键词搜一遍，避免重复。
 
 ## 在哪里问
 
@@ -13,7 +14,7 @@
 | --- | --- |
 | 可复现的 Bug | [Bug Report](https://github.com/iifzx/perlumecut/issues/new?template=bug_report.yml) |
 | 新功能 / 改进 | [Feature Request](https://github.com/iifzx/perlumecut/issues/new?template=feature_request.yml) |
-| 构建、签名、环境 | [Issue](https://github.com/iifzx/perlumecut/issues/new) 或先看 FAQ |
+| 构建、签名、环境 | [Issue](https://github.com/iifzx/perlumecut/issues/new) 或先看 [FAQ](docs/FAQ.md) / [签名与分发](docs/SIGNING.md) |
 | 安全漏洞 | **不要开 Issue**，按 [SECURITY.md](SECURITY.md) 发邮件 |
 | 上游引擎 / Slint 通用问题 | [Concat](https://github.com/jub0t/Concat) / [Slint](https://github.com/slint-ui/slint) |
 

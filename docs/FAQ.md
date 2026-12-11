@@ -1,6 +1,7 @@
 # 常见问题
 
-先看这里，再开 Issue。构建与签名的问题通常能在 [README 的构建章节](README.md#从源码构建) 和
+先看这里，再开 Issue。构建与签名的问题通常能在 [README 的构建章节](README.md#从源码构建)、
+[签名与分发](SIGNING.md) 和
 `docs/02`–`docs/06` 里找到答案。
 
 ## 设备与安装
@@ -73,6 +74,7 @@
 仓库里的 `projects/build-profile.json5` 是**无签名模板**。在 DevEco Studio 打开工程，
 File → Project Structure → Signing Configs，勾选自动签名，或填入自己的 `.p12`、`.cer`、
 `.p7b` 与 Profile。调试证书要包含设备 UDID；发布 Profile 的包名必须是 `com.perlumecut.editor`。
+完整步骤与发布来源见 [签名与分发](SIGNING.md)。
 
 ### 运行时提示找不到 `libconcat_ohos.so`？
 
@@ -112,4 +114,5 @@ Slint 以 GPL-3.0-only 结合，FFmpeg 以 LGPL 静态链接，详见 [NOTICE](.
 ### 可以去掉 PerlumeCut 的品牌再发布吗？
 
 AGPL 允许 Fork，但必须保留版权与许可证声明，不能暗示原作者为你的版本背书，
-也不能使用 PerlumeCut 的图标与字标冒充官方版本。应用市场对名称、图标和签名有额外要求。
+也不能使用 PerlumeCut 的图标与字标冒充官方版本。应用市场对名称、图标和签名有额外要求；
+完整规则见 [TRADEMARK.md](../TRADEMARK.md)。
