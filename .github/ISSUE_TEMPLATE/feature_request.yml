@@ -1,0 +1,35 @@
+name: 功能建议
+description: 想要的能力、交互改进或适配建议
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题
+      description: 描述使用场景，而不是只给一个功能名
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望怎么做
+      description: 有参考的应用、截图或交互草稿可以贴上来
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及范围
+      options:
+        - 剪辑与时间线
+        - 画面与特效
+        - 字幕、语音与音频
+        - 导出
+        - 鸿蒙系统能力
+        - 性能与稳定性
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充

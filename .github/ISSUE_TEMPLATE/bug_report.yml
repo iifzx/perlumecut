@@ -1,0 +1,63 @@
+name: 缺陷报告
+description: 崩溃、导出失败、界面错位、性能异常等
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。提交前请先搜一下已有 Issue。
+        如果是安全问题，请不要公开，按 [SECURITY.md](https://github.com/iifzx/perlumecut/blob/main/SECURITY.md) 私下报告。
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本
+      description: 设置 → 版本里可以看到，例如 1.0.0（1000201）
+      placeholder: 1.0.0（1000201）
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统
+      placeholder: MatePad 11.5S / HarmonyOS 6.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: 来源
+      options:
+        - 华为应用市场安装
+        - 自己从源码构建
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 越具体越好；涉及素材时说明格式、分辨率、时长
+      placeholder: |
+        1. 新建 1080p 工程
+        2. 导入 xxx.mp4
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 有截图、录屏或日志更好；日志在 设置 → 关于 → 分享日志
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 其他信息
+      description: 是否必现、是否只在某些素材上出现、最近装过什么模型等

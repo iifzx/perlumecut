@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题（请勿公开）
+    url: https://github.com/iifzx/perlumecut/blob/main/SECURITY.md
+    about: 漏洞与敏感问题请按安全说明私下报告
+  - name: 构建与移植日志
+    url: https://github.com/iifzx/perlumecut/blob/main/docs/README.md
+    about: 156 篇日志，先看看有没有现成答案

@@ -59,4 +59,6 @@ ONNX Runtime 等开源组件，清单与许可证见同目录 `NOTICE`，完整�
 
 ## 变更与联系
 
-政策变更会随应用版本更新并在本文件体现。问题与请求：应用商店页面公布的客服邮箱。
+政策变更会随应用版本更新并在本文件体现。本政策同时发布于源码仓库
+https://github.com/iifzx/perlumecut/blob/main/PRIVACY.md 。
+问题与请求：iifzx@outlook.com，或在仓库开 Issue。
