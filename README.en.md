@@ -19,8 +19,9 @@ PerlumeCut 1.0.0 is available on **Huawei AppGallery** (package `com.perlumecut.
 HarmonyOS 6.0+ tablets). Search for “PerlumeCut” in AppGallery to install; updates are handled
 by the store.
 
-This repository is the complete source behind that release, licensed under AGPL-3.0-or-later.
-The store build corresponds to tag [`v1.0.0`](https://github.com/iifzx/perlumecut/releases/tag/v1.0.0).
+This repository contains the HarmonyOS port and build project behind that release, licensed
+under AGPL-3.0-or-later. The store build corresponds to tag
+[`v1.0.0`](https://github.com/iifzx/perlumecut/releases/tag/v1.0.0).
 
 ## Features
 

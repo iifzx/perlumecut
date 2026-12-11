@@ -17,7 +17,7 @@
 PerlumeCut 1.0.0 已在**华为应用市场（AppGallery）**上架，包名 `com.perlumecut.editor`，
 支持 HarmonyOS 6.0 及以上的平板。在应用市场搜索「PerlumeCut」即可安装，更新由应用市场负责。
 
-本仓库是与商店版本对应的完整源码，按 AGPL-3.0-or-later 发布。发布快照见 tag
+本仓库是与商店版本对应的鸿蒙移植源码与构建工程，按 AGPL-3.0-or-later 发布。发布快照见 tag
 [`v1.0.0`](https://github.com/iifzx/perlumecut/releases/tag/v1.0.0)。
 
 ## 功能
