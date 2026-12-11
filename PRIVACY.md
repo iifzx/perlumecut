@@ -1,6 +1,6 @@
 # PerlumeCut 隐私政策
 
-生效日期：2026-12-10
+生效日期：2026-12-11
 适用应用：PerlumeCut（包名 `com.perlumecut.editor`）
 
 ## 一句话
@@ -18,7 +18,7 @@ PerlumeCut 是一个**在本机完成剪辑**的视频编辑器。它没有账�
 
 | 权限 | 用途 | 触发时机 |
 | --- | --- | --- |
-| `ohos.permission.INTERNET` | 下载语音识别 / 人声分离 / 增强等模型；手动检查新版本 | 仅在你点「下载模型」或「检查更新」时 |
+| `ohos.permission.INTERNET` | 下载你指定地址的模型文件；手动检查新版本 | 仅在你点「从这个地址下载」或「检查更新」时 |
 | `ohos.permission.MICROPHONE` | 录制旁白（Voiceover） | 仅在你点录制按钮时申请，可随时在系统设置撤回 |
 | `ohos.permission.KEEP_BACKGROUND_RUNNING` | 导出期间保持任务不被系统冻结（backgroundModes: dataTransfer） | 仅导出期间，导出结束即停止 |
 
@@ -29,8 +29,9 @@ PerlumeCut 是一个**在本机完成剪辑**的视频编辑器。它没有账�
 
 应用只在下列情况发起网络请求，且请求由你的操作触发：
 
-1. **模型下载**：从 `github.com`、`huggingface.co`、`hf-mirror.com` 或你在设置里填写的自定义地址
-   下载模型文件；请求只包含文件路径，不包含你的素材或工程内容。
+1. **模型下载**：只从你粘贴的模型地址（例如 GitHub Releases 或 Hugging Face 的链接）下载；
+   应用不预置任何模型下载源。请求只包含你提供的 URL 与文件路径，不包含你的素材或工程内容。
+   可选模型的官方上游链接见 [模型下载](docs/MODELS.md)。
 2. **版本信息**：首次打开 设置 → 版本 时会请求 GitHub 的发布记录，服务端可见你的 IP
    （GitHub 的常规日志）。应用市场安装的版本由应用市场负责更新；应用内不下载、不安装其他版本。
 
@@ -40,7 +41,7 @@ PerlumeCut 是一个**在本机完成剪辑**的视频编辑器。它没有账�
 
 - 工程与缓存：应用沙箱 `files/Desktop/PerlumeCut/`（工程）、`cache/`（代理与临时文件）、
   `files/imported/`（导入素材副本）。
-- 模型：`whisper-models/`、`cutout-models/`、`tts-models/`。
+- 模型：`whisper-models/`、`cutout-models/`、`tts-models/`；模型不随安装包分发，也不预置下载源。
 - 日志：`logs/concat-*.log`，仅本机，用于排查问题；可在设置里调整级别或清理。
 - 以上数据**不上传**，也不随备份以外的途径离开设备（是否参与系统备份由系统设置决定）。
 
