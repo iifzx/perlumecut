@@ -53,6 +53,7 @@
       <a href="#rail">界面海报</a>
       <a href="#posters">海报档案</a>
       <a href="#features">功能</a>
+      <a href="#faq">问答</a>
       <a href="#download">下载</a>
     </nav>
     <div class="head-actions">
@@ -62,6 +63,7 @@
       <a class="head-cta" href="https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor">应用市场</a>
     </div>
   </div>
+  <div class="head-progress" aria-hidden="true"><span id="head-progress-bar"></span></div>
 </header>
 
 <main id="main">
@@ -204,10 +206,28 @@
       <p class="archive-note">15 张 UI 系列，加上 5 张风格海报。UI 系列是暗房里的放映，风格海报是同一款应用的另外五种语气。</p>
     </div>
 
-    <div class="wrap filters" role="group" aria-label="筛选海报">
-      <button class="chip" type="button" data-filter="all" aria-pressed="true">全部 <span>20</span></button>
-      <button class="chip" type="button" data-filter="ui" aria-pressed="false">UI 系列 <span>15</span></button>
-      <button class="chip" type="button" data-filter="style" aria-pressed="false">风格海报 <span>5</span></button>
+    <div class="wrap archive-controls">
+      <div class="filters" role="group" aria-label="筛选海报">
+        <button class="chip" type="button" data-filter="all" aria-pressed="true">全部 <span>20</span></button>
+        <button class="chip" type="button" data-filter="ui" aria-pressed="false">UI 系列 <span>15</span></button>
+        <button class="chip" type="button" data-filter="style" aria-pressed="false">风格海报 <span>5</span></button>
+      </div>
+      <div class="archive-tools">
+        <label class="poster-search" for="poster-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+          <input id="poster-search" type="search" placeholder="搜海报：调色、字幕、60 帧…" autocomplete="off" spellcheck="false" aria-label="搜索海报">
+          <kbd>/</kbd>
+        </label>
+        <button class="random-btn" type="button" id="random-poster">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l10 10h3"/><path d="m17 14 3 3-3 3"/><path d="M4 17h3L17 7h3"/><path d="m17 4 3 3-3 3"/></svg>
+          <span>随机一张</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="wrap archive-bar">
+      <p class="archive-count" id="archive-count" aria-live="polite">显示 20 / 20 张</p>
+      <a class="archive-link" href="https://github.com/iifzx/perlumecut/tree/main/assets/promo/images/posters">在 GitHub 看原图 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
     </div>
 
     <div class="wrap archive-grid" id="archive-grid">
@@ -292,6 +312,11 @@
         <span class="poster-meta"><span class="poster-idx">A5</span><span class="poster-name">Summer</span><span class="poster-line">夏天很短，值得剪得慢一点。</span></span>
       </a>
     </div>
+
+    <div class="wrap archive-empty" id="archive-empty" hidden>
+      <p>没有找到匹配的海报。换个词，或者清空筛选。</p>
+      <button class="btn btn--ghost" type="button" id="clear-search">清空筛选</button>
+    </div>
   </section>
 
   <section class="features" id="features">
@@ -327,7 +352,136 @@
         </article>
       </div>
 
+      <details class="feature-all">
+        <summary>
+          <span class="feature-all-label">完整能力清单</span>
+          <span class="feature-all-hint">时间线 / 画面 / 文字与声音 / 导出 / 系统</span>
+          <span class="feature-all-icon" aria-hidden="true"></span>
+        </summary>
+        <div class="capability-grid">
+          <div class="capability">
+            <h4>时间线</h4>
+            <ul>
+              <li>视频、音频、文字、贴纸分轨</li>
+              <li>吸附与 ripple 删除</li>
+              <li>变速曲线</li>
+              <li>关键帧与逐帧步进</li>
+              <li>画中画</li>
+            </ul>
+          </div>
+          <div class="capability">
+            <h4>画面</h4>
+            <ul>
+              <li>转场</li>
+              <li>滤镜</li>
+              <li>曲线调色</li>
+              <li>遮罩与混合模式</li>
+              <li>防抖</li>
+              <li>移除背景</li>
+            </ul>
+          </div>
+          <div class="capability">
+            <h4>文字与声音</h4>
+            <ul>
+              <li>标题模板</li>
+              <li>字幕样式与 SRT 导入导出</li>
+              <li>Whisper 本地语音识别</li>
+              <li>人声分离</li>
+              <li>画质增强</li>
+              <li>旁白录制与系统 TTS</li>
+            </ul>
+          </div>
+          <div class="capability">
+            <h4>导出</h4>
+            <ul>
+              <li>1080p / 4K</li>
+              <li>H.264 / HEVC</li>
+              <li>24–60 fps</li>
+              <li>码率可调</li>
+              <li>硬件编解码</li>
+              <li>4K / HDR 解码与色调映射</li>
+            </ul>
+          </div>
+          <div class="capability">
+            <h4>系统</h4>
+            <ul>
+              <li>ArkUI 外壳与沉浸光效</li>
+              <li>系统状态栏与实况窗</li>
+              <li>系统文件 / 相册选择器</li>
+              <li>26 种界面语言</li>
+              <li>本地优先，无账号与埋点</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
       <p class="features-foot">原生鸿蒙外壳、26 种界面语言、本地优先：没有账号、广告、埋点与崩溃上报，模型按需导入。</p>
+    </div>
+  </section>
+
+  <section class="faq" id="faq">
+    <div class="wrap faq-grid">
+      <div class="faq-head">
+        <p class="section-index"><span></span>04 / 问答</p>
+        <h2>先把疑问，<br>剪掉。</h2>
+        <p class="faq-note">设备、模型、导出和开源的常见问题。更完整的说明在 <a href="https://github.com/iifzx/perlumecut/blob/main/docs/FAQ.md">仓库 FAQ</a>。</p>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item" name="faq" open>
+          <summary>
+            <span class="faq-num">Q1</span>
+            <span class="faq-q">支持哪些设备？</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-a"><p>PerlumeCut 1.0.0 面向 HarmonyOS 6.0 及以上的平板，按横屏设计。多轨时间线、检查器和调色轮盘需要横向空间，手机不在这一版的支持范围内。</p></div>
+        </details>
+
+        <details class="faq-item" name="faq">
+          <summary>
+            <span class="faq-num">Q2</span>
+            <span class="faq-q">剪辑需要联网吗？</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-a"><p>不需要。素材、工程、字幕和导出都在本机完成；没有账号、广告、埋点或崩溃上报。只有导入语音模型或检查版本时才会访问网络。</p></div>
+        </details>
+
+        <details class="faq-item" name="faq">
+          <summary>
+            <span class="faq-num">Q3</span>
+            <span class="faq-q">语音识别模型怎么装？</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-a"><p>模型不随安装包分发。到 GitHub 的 <a href="https://github.com/iifzx/perlumecut/releases/tag/whisper-models-v1">whisper-models-v1</a> 下载 Whisper 文件，在应用的模型导入处粘贴直链，或选择已下载的文件。1.0.0 里只有语音识别模型有导入入口，具体见 <a href="https://github.com/iifzx/perlumecut/blob/main/docs/MODELS.md">模型下载</a>。</p></div>
+        </details>
+
+        <details class="faq-item" name="faq">
+          <summary>
+            <span class="faq-num">Q4</span>
+            <span class="faq-q">能导出到什么规格？</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-a"><p>1080p 或 4K，H.264 或 HEVC，帧率与码率可调，最高 60 fps；使用硬件编解码，支持 4K / HDR 解码与色调映射。具体选项以导出面板为准。</p></div>
+        </details>
+
+        <details class="faq-item" name="faq">
+          <summary>
+            <span class="faq-num">Q5</span>
+            <span class="faq-q">为什么只有平板版？</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-a"><p>1.0.0 的界面是按平板横屏重排的：媒体库、预览、三轨时间线和检查器要同时在场。手机屏幕放不下这套工作流，所以没有做手机版。</p></div>
+        </details>
+
+        <details class="faq-item" name="faq">
+          <summary>
+            <span class="faq-num">Q6</span>
+            <span class="faq-q">开源吗？可以商用吗？</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-a"><p>源码以 AGPL-3.0-or-later 发布。AGPL 允许商用，但分发修改版时需要按同一许可证开放对应源码；名称与图标不在许可范围内，详见 <a href="https://github.com/iifzx/perlumecut/blob/main/LICENSE">LICENSE</a> 与 <a href="https://github.com/iifzx/perlumecut/blob/main/TRADEMARK.md">TRADEMARK</a>。</p></div>
+        </details>
+      </div>
     </div>
   </section>
 
@@ -335,7 +489,7 @@
     <div class="download-haze" aria-hidden="true"></div>
     <div class="wrap download-grid">
       <div class="download-copy">
-        <p class="section-index"><span></span>04 / 下载</p>
+        <p class="section-index"><span></span>05 / 下载</p>
         <h2>把每一帧，<br>剪成电影。</h2>
         <p class="lead">PerlumeCut 1.0.0 已在华为应用市场（AppGallery）上架，支持 HarmonyOS 6.0 及以上的平板。</p>
         <div class="actions">
@@ -384,6 +538,7 @@
       </div>
       <div>
         <p class="foot-title">文档</p>
+        <a href="#faq">站内问答</a>
         <a href="https://github.com/iifzx/perlumecut/blob/main/docs/README.md">移植日志</a>
         <a href="https://github.com/iifzx/perlumecut/blob/main/docs/FAQ.md">常见问题</a>
         <a href="https://github.com/iifzx/perlumecut/blob/main/docs/MODELS.md">模型下载</a>
@@ -420,8 +575,19 @@
       <span class="lb-title" id="lb-title"></span>
       <span class="lb-line" id="lb-line"></span>
       <span class="lb-hint">← → 切换 · Esc 关闭</span>
+      <div class="lb-tools">
+        <button class="lb-tool" type="button" id="lb-share">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M5 14v5h14v-5"/></svg>
+          <span>分享</span>
+        </button>
+        <a class="lb-tool" id="lb-download" href="#" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M8 12l4 4 4-4"/><path d="M5 19h14"/></svg>
+          <span>下载</span>
+        </a>
+      </div>
     </figcaption>
   </figure>
+  <p class="lb-toast" id="lb-toast" role="status" aria-live="polite"></p>
   <button class="lb-next" type="button" aria-label="下一张">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
   </button>
