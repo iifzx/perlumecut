@@ -4,8 +4,9 @@
   <p><b>A native video editor for HarmonyOS tablets.</b><br />Multi-track timeline, captions, color grading, effects and 4K export — all done on the device.</p>
   <p>
     <a href="https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor">AppGallery</a> ·
+    <a href="https://iifzx.github.io/perlumecut/">Website</a> ·
     <a href="#features">Features</a> ·
-    <a href="#screenshots">Screenshots</a> ·
+    <a href="#posters">Posters</a> ·
     <a href="#architecture">Architecture</a> ·
     <a href="#building-from-source">Build</a> ·
     <a href="#models">Models</a> ·
@@ -15,6 +16,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/AppGallery-1.0.0-CF0A2C" alt="AppGallery" />
+    <a href="https://iifzx.github.io/perlumecut/"><img src="https://img.shields.io/badge/site-perlumecut-C9E45B?labelColor=07070B" alt="Website" /></a>
     <img src="https://img.shields.io/github/actions/workflow/status/iifzx/perlumecut/checks.yml?label=checks" alt="Checks" />
     <img src="https://img.shields.io/github/v/release/iifzx/perlumecut?label=release" alt="Release" />
     <img src="https://img.shields.io/github/stars/iifzx/perlumecut?style=flat" alt="Stars" />
@@ -27,7 +29,7 @@
 
 > **Status**: 1.0.0 is live (2026-12-11) and maintained. HarmonyOS 6.0+ tablets.
 
-![PerlumeCut 1.0.0](docs/screenshots/00-hero.webp)
+<a href="https://iifzx.github.io/perlumecut/"><img src="docs/screenshots/hero-banner.webp" alt="PerlumeCut 1.0.0 — an editing desk inside a tablet" /></a>
 
 ## Why PerlumeCut
 
@@ -75,13 +77,16 @@ at the top of that page.
 - **Local first**: no account, ads, analytics or crash reporting; models are imported on demand.
 - **26 UI languages**: follows the system locale, with a manual override in Settings.
 
-## Screenshots
+## Posters
 
-| Home | Editor |
-| --- | --- |
-| ![Home](docs/screenshots/01-home.jpg) | ![Editor](docs/screenshots/02-editor.jpg) |
-| **Export** | **Appearance** |
-| ![Export](docs/screenshots/03-export.jpg) | ![Appearance](docs/screenshots/04-appearance.jpg) |
+<p align="center">
+  <a href="https://iifzx.github.io/perlumecut/#posters"><img src="docs/screenshots/poster-01-home.webp" width="22%" alt="Home poster: pick up where you left off" /></a>
+  <a href="https://iifzx.github.io/perlumecut/#posters"><img src="docs/screenshots/poster-02-editor.webp" width="22%" alt="Editor poster: one timeline for the whole film" /></a>
+  <a href="https://iifzx.github.io/perlumecut/#posters"><img src="docs/screenshots/poster-04-color.webp" width="22%" alt="Color poster: a turn of the wheel, a cinematic grade" /></a>
+  <a href="https://iifzx.github.io/perlumecut/#posters"><img src="docs/screenshots/poster-11-export.webp" width="22%" alt="Export poster: set the numbers once, finish the film" /></a>
+</p>
+
+<p align="center"><sub>Home / Editor / Color / Export — all 20 posters are on the <a href="https://iifzx.github.io/perlumecut/#posters">website</a></sub></p>
 
 ## Architecture
 
@@ -151,6 +156,7 @@ engine on device in `docs/04`, hardware codecs in `docs/06`. If you get stuck, c
 
 ## Documentation
 
+- [Website](https://iifzx.github.io/perlumecut/): all 20 posters, interface, features and download links.
 - [Porting log index](docs/README.md): 156 entries from architecture evaluation to release, with on-device data and pitfalls.
 - [FAQ](docs/FAQ.md): devices, installation, models, export, building and licensing.
 - [Model downloads](docs/MODELS.md): GitHub download source for Whisper plus upstream links, sizes, SHA-256 and install notes for all models (Chinese).

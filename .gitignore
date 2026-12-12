@@ -58,6 +58,12 @@ projects/ui-shots/
 *.bak
 *.orig
 
+# Poster and screenshot masters stay local; the repository carries JPG
+# release copies and the compressed site assets instead of ~130 MB of PNG.
+.poster_work/
+assets/promo/images/posters/*.png
+assets/promo/images/ui/*.png
+
 # Editor and tool droppings.
 *.log
 **/*.log

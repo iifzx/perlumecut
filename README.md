@@ -4,8 +4,9 @@
   <p><b>鸿蒙平板上的原生视频剪辑器。</b><br />多轨时间线、字幕、调色、特效与 4K 导出，全部在这台设备上完成。</p>
   <p>
     <a href="https://appgallery.huawei.com/app/detail?id=com.perlumecut.editor">应用市场</a> ·
+    <a href="https://iifzx.github.io/perlumecut/">官网</a> ·
     <a href="#功能">功能</a> ·
-    <a href="#界面">界面</a> ·
+    <a href="#海报">海报</a> ·
     <a href="#架构">架构</a> ·
     <a href="#从源码构建">构建</a> ·
     <a href="#模型">模型</a> ·
@@ -15,6 +16,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/AppGallery-1.0.0-CF0A2C" alt="AppGallery" />
+    <a href="https://iifzx.github.io/perlumecut/"><img src="https://img.shields.io/badge/site-perlumecut-C9E45B?labelColor=07070B" alt="Website" /></a>
     <img src="https://img.shields.io/github/actions/workflow/status/iifzx/perlumecut/checks.yml?label=checks" alt="Checks" />
     <img src="https://img.shields.io/github/v/release/iifzx/perlumecut?label=release" alt="Release" />
     <img src="https://img.shields.io/github/stars/iifzx/perlumecut?style=flat" alt="Stars" />
@@ -27,7 +29,7 @@
 
 > **状态**：1.0.0 已上架（2026-12-11），维护中。支持 HarmonyOS 6.0 及以上的平板。
 
-![PerlumeCut 1.0.0](docs/screenshots/00-hero.webp)
+<a href="https://iifzx.github.io/perlumecut/"><img src="docs/screenshots/hero-banner.webp" alt="PerlumeCut 1.0.0 — 把剪辑台，装进平板" /></a>
 
 ## 为什么是 PerlumeCut
 
@@ -71,13 +73,16 @@ https://github.com/iifzx/perlumecut/releases/download/whisper-models-v1/ggml-bas
 - **本地优先**：无账号、无广告、无埋点、无崩溃上报；模型按需导入。
 - **26 种界面语言**：跟随系统语言，也可在设置里手选。
 
-## 界面
+## 海报
 
-| 首页 | 编辑器 |
-| --- | --- |
-| ![首页](docs/screenshots/01-home.jpg) | ![编辑器](docs/screenshots/02-editor.jpg) |
-| **导出** | **外观** |
-| ![导出](docs/screenshots/03-export.jpg) | ![外观](docs/screenshots/04-appearance.jpg) |
+<p align="center">
+  <a href="https://iifzx.github.io/perlumecut/#posters"><img src="docs/screenshots/poster-01-home.webp" width="22%" alt="首页海报：从最近，接着剪" /></a>
+  <a href="https://iifzx.github.io/perlumecut/#posters"><img src="docs/screenshots/poster-02-editor.webp" width="22%" alt="编辑器海报：一条时间线，装下整部片" /></a>
+  <a href="https://iifzx.github.io/perlumecut/#posters"><img src="docs/screenshots/poster-04-color.webp" width="22%" alt="调色海报：轮盘一转，调出电影色" /></a>
+  <a href="https://iifzx.github.io/perlumecut/#posters"><img src="docs/screenshots/poster-11-export.webp" width="22%" alt="导出海报：参数调好，一次成片" /></a>
+</p>
+
+<p align="center"><sub>首页 / 编辑器 / 调色 / 导出 —— 完整 20 张海报见 <a href="https://iifzx.github.io/perlumecut/#posters">宣传站</a></sub></p>
 
 ## 架构
 
@@ -144,6 +149,7 @@ OHOS NDK（脚本默认 `D:/ohos-ndk`）、Git Bash、CMake + Ninja。
 
 ## 文档
 
+- [宣传站](https://iifzx.github.io/perlumecut/)：20 张海报、界面、功能与下载入口。
 - [移植日志索引](docs/README.md)：从架构评估到上架的 156 篇记录，含真机数据与踩坑。
 - [常见问题](docs/FAQ.md)：设备、安装、模型、导出、构建与许可证。
 - [模型下载](docs/MODELS.md)：Whisper 的 GitHub 下载源与全部模型的上游链接、大小、SHA-256 与安装方式。
